@@ -108,6 +108,21 @@
           <div class="mv-prog hidden" id="mvProg"><progress max="100" value="0"></progress><span role="status" aria-live="polite"></span></div></div>
       </section>
 
+      <!-- Accès des joueurs au match (lmfc_v76.sql) : match-access.js -->
+      <section class="ma-box hidden" id="maBox" aria-labelledby="maTitle">
+        <h3 class="form-kicker mt-h" id="maTitle">Accès des joueurs <span id="maCount" class="ma-count"></span></h3>
+        <div class="field"><label for="m-acces">Qui peut consulter ce match dans son compte</label>
+          <select id="m-acces">
+            <option value="aucun">Personne : staff seulement</option>
+            <option value="equipe">Les joueurs de l’équipe du match</option>
+            <option value="feuille">Les joueurs de la feuille de match</option>
+            <option value="selection">Des joueurs choisis</option>
+          </select></div>
+        <div class="ma-pick hidden" id="maPick" role="group" aria-label="Joueurs qui ont accès au match"></div>
+        <p class="field-hint">Ils le retrouvent dans « Mes vidéos › Matchs » : adversaire, date, compétition, lieu, score et leur vidéo du match.
+          Jamais le commentaire général, « À retenir » ni les notes du staff.</p>
+      </section>
+
       <p class="form-kicker">Bilan</p>
       <div class="field"><label for="m-comment">Commentaire général</label><textarea id="m-comment" rows="3"></textarea></div>
       <div class="field"><label for="m-retenir">À retenir</label><textarea id="m-retenir" rows="2" placeholder="Points à travailler, enseignements…"></textarea></div>
@@ -195,5 +210,6 @@
   <script src="assets/js/analyse-import.js"></script>
   <script src="assets/js/analyse-import-ui.js"></script>
   <script src="assets/js/match-video.js"></script>
+  <script src="assets/js/match-access.js"></script>
 </body>
 </html>

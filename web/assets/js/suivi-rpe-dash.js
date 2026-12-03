@@ -48,13 +48,7 @@ function renderSrDash(body, sessions, players, cells) {
           <td>${r.expected ?? '—'}</td><td>${srChip(r.avg)}</td><td>${srGap(r.gap)}</td><td>${r.load === null ? '—' : `${srInt(r.load)} UA`}</td>
           <td class="${r.delta > 0 ? 'sr-up' : r.delta < 0 ? 'sr-down' : ''}">${srPct(r.delta) || '—'}</td>
           <td>${r.n}/${r.due}${r.missing ? ` <span class="sr-miss-n">${r.missing} manquante${r.missing > 1 ? 's' : ''}</span>` : ''}${r.pending ? ` <span class="sr-miss-n">${r.pending} en attente</span>` : ''}</td></tr>`).join('')}</tbody>
-      </table></div></section>
-    <p class="sr-method"><strong>Charge ressentie</strong> = RPE du joueur × durée totale de la séance (min), en unités arbitraires (UA, méthode sRPE de Foster).
-      La durée est celle saisie dans la séance : une participation partielle n’est pas connue. Un match compte les minutes jouées du joueur ; sans elles, la durée du match, 90 min sans feuille. Le <strong>travail prévu</strong> est le temps de travail des procédés.
-      Variation : charge ressentie comparée à la séance précédente.
-      <strong>Écart RPE</strong> = RPE moyen déclaré − RPE attendue (saisie dans la séance) : +2 = séance ressentie 2 points plus dure que prévu ; il ne dépend pas de la durée.
-      Une réponse manquante n’est jamais remplacée : elle sort des moyennes ; « en attente » = le joueur peut encore répondre (jusqu’à J+${RPE_DAYS}).
-      La charge mesurée par GPS n’est jamais additionnée à ces chiffres.</p>`);
+      </table></div></section>`);
   if (!window.Chart) return;   // CDN indisponible : tuiles et tableau suffisent
   make('srRpeChart', { type: 'bar',
     data: { labels: sessions.map(srDay), datasets: [{ data: st.perSession.map(x => x.avg ?? 0),

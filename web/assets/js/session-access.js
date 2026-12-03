@@ -1,7 +1,8 @@
 /* ============================================================
    LMFC Performance — session-access.js (page séance)
-   Droits d'accès d'une séance (lmfc_v10.sql), réglés par son
-   créateur ou l'administrateur :
+   Droits d'accès d'une séance (lmfc_v10.sql), réglés par l'administrateur
+   principal seul (lmfc_v77.sql, is_admin_principal) ; avant cette migration,
+   par son créateur ou l'administrateur :
      - accès de base : staff de l'équipe de la séance (défaut : coachs
        en modification, préparateurs et « lecture sur toutes les
        équipes » en lecture, lmfc_v19.sql) ou tout le staff du club ;
@@ -37,15 +38,24 @@ function accessDefault(m) {
   return m.lecture_club ? 'lecture' : 'aucun';
 }
 
-/* Charge le bloc si le compte peut régler les droits (créateur ou admin).
+/* Le compte règle-t-il les droits ? L'administrateur principal (lmfc_v77.sql) ;
+   sans la migration (PGRST202), l'ancienne règle : créateur ou admin. */
+async function canManageAccess() {
+  if (!CAN_WRITE) return false;
+  const { data, error } = await sb.rpc('is_admin_principal');
+  if (!error) return data === true;
+  if (error.code !== 'PGRST202') { console.error('Droits d’accès : administrateur principal illisible', error); return false; }
+  return myProfile.role === 'admin' || access.creator === myProfile.id;
+}
+
+/* Charge le bloc si le compte peut régler les droits (administrateur principal).
    staffReady : la liste du staff, déjà demandée à l'ouverture de la page. */
 async function initAccess(session, staffReady) {
   access.base = session?.acces || 'equipe';
   access.creator = session?.created_by || myProfile.id;
   const restrictedTeamScope = myProfile.role === 'analyste';
   if (restrictedTeamScope) access.base = 'equipe';
-  const canManage = CAN_WRITE && (myProfile.role === 'admin' || access.creator === myProfile.id);
-  if (!canManage) return;
+  if (!await canManageAccess()) return;
   const [{ data: staff, error }, rows] = await Promise.all([
     staffReady,
     sb.from('session_access').select('profile_id, niveau').eq('session_id', session?.id ?? -1),   // erreur : lmfc_v10.sql non passée
@@ -80,7 +90,7 @@ function renderAccess() {
     ? 'L’accès reste limité aux équipes qui vous sont attribuées.'
     : access.base === 'club'
     ? 'Tout le staff du club consulte la séance ; administrateur et coachs la modifient.'
-    : `Le staff ${team ? `${several ? 'des équipes' : 'de l’équipe'} ${team}` : 'du club'} consulte la séance (ainsi que le staff sans équipe fixe). Vous et l’administrateur la modifiez.`;
+    : `Le staff ${team ? `${several ? 'des équipes' : 'de l’équipe'} ${team}` : 'du club'} consulte la séance (ainsi que le staff sans équipe fixe) ; ses coachs et son créateur la modifient. Seul l’administrateur principal règle ces droits.`;
   document.getElementById('accessList').innerHTML = access.staff.map(m => {
     const teamManagedAnalyst = m.role === 'analyste';
     const fixed = m.role === 'admin' || m.id === access.creator || teamManagedAnalyst;

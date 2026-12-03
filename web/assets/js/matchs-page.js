@@ -283,6 +283,7 @@ async function openMatch(m) {
   }
   renderRows();
   mvShow(m);   // vidéo du match et import Sportscode (match-video.js)
+  maFill(m);   // accès des joueurs (match-access.js, lmfc_v76.sql)
   editing.snap = matchSnapshot();
   // Relances (lmfc_v59.sql) : match enregistré, déjà joué, staff qui relance.
   document.getElementById('mRemind').classList.toggle('hidden', !(m?.id && m.date_match <= new Date().toISOString().slice(0, 10)
@@ -497,6 +498,7 @@ async function saveMatch() {
     competition: val('m-comp') || null, lieu: val('m-lieu') || null,
     score_pour: score('m-pour'), score_contre: score('m-contre'), infos: val('m-infos') || null,
     commentaire: val('m-comment') || null, a_retenir: val('m-retenir') || null,
+    ...maValue(),   // accès des joueurs (match-access.js) : rien sans lmfc_v76.sql
   };
   if (!document.getElementById('m-team-field').classList.contains('hidden')) row.team_id = Number(val('m-team')) || null;
   if (editing.extras.length || editing.hadExtras) row.hors_plateforme = editing.extras;   // envoyé s'il sert (lmfc_v37.sql)

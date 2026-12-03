@@ -16,6 +16,12 @@ export function migrations() {
   return [...block.matchAll(/^\s*\d+\.\s+supabase\/([\w.-]+\.sql)/gm)].map(m => m[1]);
 }
 export const sqlFile = (name) => read(`supabase/${name}`);
+/* lmfc_v77.sql désigne l'administrateur principal par son adresse (à remplir avant
+   de l'exécuter) : sur une base neuve, sans compte, cette section est retirée ;
+   seed() désigne l'admin du club LMFC. */
+const V77_PICK = /do \$\$\ndeclare\n  v_mail text := 'ADRESSE@A\.REMPLACER';[\s\S]*?end \$\$;\n/;
+export const v77WithMail = (mail) => sqlFile('lmfc_v77.sql').replace("v_mail text := 'ADRESSE@A.REMPLACER'", `v_mail text := '${mail}'`);
+const migrationSql = (file) => (file === 'lmfc_v77.sql' ? sqlFile(file).replace(V77_PICK, '') : sqlFile(file));
 
 const SUPABASE = `
 create role anon; create role authenticated; create role service_role;
@@ -51,7 +57,7 @@ export async function fullDb({ PGlite, pgcrypto, pg_trgm, unaccent }, { until = 
   const list = migrations(), end = until ? list.indexOf(until) + 1 : list.length;
   if (until && !end) throw new Error(`${until} absente du README`);
   for (const file of list.slice(0, end)) {
-    try { await db.exec(sqlFile(file)); } catch (e) { throw new Error(`${file} : ${e.message}`); }
+    try { await db.exec(migrationSql(file)); } catch (e) { throw new Error(`${file} : ${e.message}`); }
   }
   const rest = list.slice(end);
   return { db, rest };
@@ -83,6 +89,11 @@ ${profile(P.lecteur, 'lecteur', [])} ${profile(P.lecteurU17, 'lecteur', [4])} ${
 ${profile(P.adminB, 'admin', [], 2)} ${profile(P.lectureClub, 'coach', [])}
 update public.profiles set lecture_club = true where id = '${P.lectureClub}';
 update public.profiles set club_id = null, role = 'coach' where id = '${P.sansClub}';
+do $$ begin   -- administrateur principal (lmfc_v77.sql), si la base en est là
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'clubs' and column_name = 'admin_principal') then
+    execute 'update public.clubs set admin_principal = ''${P.admin}'' where id = 1';
+  end if;
+end $$;
 insert into public.players (club_id, nom, prenom, team_id, other_team_ids, auth_user_id, date_naissance) values
  (1, 'PRO', 'Paul', 1, '{}', '${P.joueurPro}', '1998-01-01'), (1, 'MIXTE', 'Max', 4, '{3}', null, '2009-01-01'),
  (1, 'SANSEQUIPE', 'Sam', null, '{}', null, '2012-01-01'), (1, 'MINEURE', 'Mina', 5, '{}', '${P.joueurU14}', '2012-05-01'),

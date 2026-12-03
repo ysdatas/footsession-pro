@@ -33,7 +33,8 @@ function pickCats(sessions, sel) {
 
 /* Chiffres d'une liste de séances. Présence : null sans aucune présence notée. */
 function sessionKpis(sessions) {
-  const att = sessions.flatMap(s => s.attendance || []).filter(a => a.statut !== 'non_concerne');   // retiré de la séance : hors présence
+  // Retiré de la séance, ou envoyé dans un autre groupe (lmfc_v73.sql, compté présent à la séance de ce groupe) : hors présence.
+  const att = sessions.flatMap(s => s.attendance || []).filter(a => a.statut !== 'non_concerne' && a.statut !== 'groupe');
   const procs = sessions.flatMap(s => s.procedures || []);
   return {
     sessions: sessions.length, procedures: procs.length,

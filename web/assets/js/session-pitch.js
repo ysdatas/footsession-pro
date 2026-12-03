@@ -7,6 +7,11 @@
    un pion se déplace, et sort du terrain pour être retiré (ou Suppr).
    Clic droit (ou appui long au doigt) sur un pion : couleur du maillot ;
    les pions posés ensuite prennent la dernière couleur choisie.
+   Sélection de plusieurs pions : un clic (ou un toucher) sur un pion le
+   sélectionne ou le retire, un cadre tracé sur l'herbe prend ceux qu'il
+   couvre (Maj : ajoutés à la sélection), un clic sur l'herbe vide la
+   sélection. La barre sous le terrain habille la sélection d'une même
+   couleur en une fois ; le déplacement des pions ne change pas.
    Souris et doigt (pointer events). Placement : sessions.terrain,
    { "id du joueur": [x %, y %, couleur ?] }, enregistré automatiquement.
    ============================================================ */
@@ -14,6 +19,8 @@
 let terrain = {};   // player_id (texte) → [x %, y %, couleur du maillot ?]
 let pitchDrag = null;
 let pitchColor = null;   // dernière couleur choisie : celle des pions posés ensuite
+const pitchSel = new Set();   // pions sélectionnés (id du joueur, texte) : pas enregistré
+let pitchLasso = null;        // cadre de sélection en cours
 
 const PITCH_LINES = `<svg class="pitch-lines" viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true">
   <rect x="1" y="1" width="66" height="103"/><line x1="1" y1="52.5" x2="67" y2="52.5"/><circle cx="34" cy="52.5" r="9.15"/>
@@ -36,16 +43,43 @@ function renderPitch() {
   if (!box) return;
   // Un joueur qui n'est plus dans la séance (invité retiré) quitte le terrain.
   Object.keys(terrain).forEach(id => { if (!pitchPlayer(id)) delete terrain[id]; });
+  [...pitchSel].forEach(id => { if (!(id in terrain)) pitchSel.delete(id); });
   box.innerHTML = PITCH_LINES + Object.entries(terrain).map(([id, [x, y, c]]) => {
-    const a = pitchPlayer(id);
-    return `<button type="button" class="pitch-token" data-token="${id}" style="left:${x}%;top:${y}%;${tokenStyle(c)}"
-      aria-label="${escapeHtml(rosterName(a))}${CAN_WRITE ? ' (Suppr pour retirer, clic droit pour la couleur)' : ''}" ${CAN_WRITE ? '' : 'tabindex="-1"'}>
+    const a = pitchPlayer(id), on = pitchSel.has(id);
+    return `<button type="button" class="pitch-token${on ? ' is-selected' : ''}" data-token="${id}" style="left:${x}%;top:${y}%;${tokenStyle(c)}"
+      ${CAN_WRITE ? `aria-pressed="${on}"` : ''}
+      aria-label="${escapeHtml(rosterName(a))}${CAN_WRITE ? ' (Entrée pour sélectionner, Suppr pour retirer, clic droit pour la couleur)' : ''}" ${CAN_WRITE ? '' : 'tabindex="-1"'}>
       <span class="pt-dot">${escapeHtml(tokenLabel(a))}</span><span class="pt-name">${escapeHtml(tokenName(a))}</span></button>`;
   }).join('');
   document.querySelectorAll('[data-grip]').forEach(g => g.classList.toggle('is-placed', g.dataset.grip in terrain));
   const n = Object.keys(terrain).length;
   document.getElementById('pitchCount').textContent = n ? `${n} joueur${n > 1 ? 's' : ''}` : '';
   document.getElementById('pitchClear')?.classList.toggle('hidden', !CAN_WRITE || !n);
+  renderPitchSelBar();
+}
+
+/* Barre de la sélection : nombre, couleurs, tout / aucun. */
+function renderPitchSelBar() {
+  const bar = document.getElementById('pitchSelBar');
+  if (!bar) return;
+  const n = pitchSel.size, total = Object.keys(terrain).length;
+  bar.classList.toggle('hidden', !CAN_WRITE || !n);
+  if (!CAN_WRITE || !n) { bar.innerHTML = ''; return; }
+  bar.innerHTML = `<span class="ps-count" role="status">${n} pion${n > 1 ? 's' : ''} sélectionné${n > 1 ? 's' : ''}</span>
+    <div class="pp-colors" role="group" aria-label="Couleur des pions sélectionnés">${COLOR_PALETTE.map((c, i) => `<button type="button" data-sel-color="${c}" style="background:${c}" title="${COLOR_NAMES[i]}" aria-label="${COLOR_NAMES[i]} pour la sélection"></button>`).join('')}</div>
+    <span class="ps-acts">${n < total ? '<button type="button" class="btn btn-sm" data-sel="all">Tout</button>' : ''}<button type="button" class="btn btn-sm" data-sel="none">Aucun</button></span>`;
+}
+function toggleSel(id) {
+  if (pitchSel.has(id)) pitchSel.delete(id); else pitchSel.add(id);
+  renderPitch();
+  document.querySelector(`#miniPitch [data-token="${id}"]`)?.focus();
+}
+/* Même couleur pour plusieurs pions ; elle devient celle des pions posés ensuite. */
+function colorPitchTokens(ids, color) {
+  pitchColor = color;
+  ids.forEach(k => { if (terrain[k]) terrain[k] = [terrain[k][0], terrain[k][1], color]; });
+  markDirty();
+  renderPitch();
 }
 
 /* Pose sans glisser (clic, clavier) : la première place libre, en lignes de cinq depuis le bas. */
@@ -98,8 +132,9 @@ function endPitchDrag(e) {
   const r = document.getElementById('miniPitch').getBoundingClientRect();
   const inside = e.type === 'pointerup' && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
   const pct = (v, lo, size) => Math.round(Math.min(96, Math.max(4, (v - lo) / size * 100)) * 10) / 10;
-  if (!d.moved) {   // simple clic : la poignée pose le joueur (s'il n'y est pas) ; un pion ne bouge pas
-    if (d.fromPitch || d.id in terrain) return renderPitch();
+  if (!d.moved) {   // simple clic : la poignée pose le joueur (s'il n'y est pas) ; un pion est sélectionné ou retiré de la sélection
+    if (d.fromPitch) return toggleSel(d.id);
+    if (d.id in terrain) return renderPitch();
     placeDefault(d.id);
   }
   else if (inside) setPitchPos(d.id, pct(e.clientX, r.left, r.width), pct(e.clientY, r.top, r.height));
@@ -125,6 +160,18 @@ function initPitch() {
   box.addEventListener('pointerdown', (e) => {
     const t = e.target.closest('[data-token]');
     if (t) startPitchDrag(e, t.dataset.token, true);
+    else startPitchLasso(e);
+  });
+  // Clavier (Entrée, Espace sur un pion) : sélectionné ou retiré de la sélection.
+  box.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-token]');
+    if (t && !e.detail && CAN_WRITE) toggleSel(t.dataset.token);
+  });
+  document.getElementById('pitchSelBar')?.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-sel-color]'), s = e.target.closest('[data-sel]');
+    if (c) colorPitchTokens([...pitchSel], c.dataset.selColor);
+    else if (s?.dataset.sel === 'all') { Object.keys(terrain).forEach(id => pitchSel.add(id)); renderPitch(); }
+    else if (s?.dataset.sel === 'none') { pitchSel.clear(); renderPitch(); }
   });
   // Clic droit (ou touche Menu) sur un pion : couleur du maillot.
   box.addEventListener('contextmenu', (e) => {
@@ -136,6 +183,7 @@ function initPitch() {
   });
   box.addEventListener('keydown', (e) => {
     const t = e.target.closest('[data-token]');
+    if (t && e.key === 'Escape' && pitchSel.size) { pitchSel.clear(); renderPitch(); return; }
     if (!t || !CAN_WRITE || !['Delete', 'Backspace'].includes(e.key)) return;
     delete terrain[t.dataset.token];
     markDirty();
@@ -149,8 +197,45 @@ function initPitch() {
   });
 }
 
-/* Couleurs de maillot (COLOR_PALETTE, app.js), près du pion. « Tous les pions »
-   habille tout le terrain d'un coup. */
+/* Cadre de sélection tracé sur l'herbe : les pions dont le rond est dedans. */
+function startPitchLasso(e) {
+  if (!CAN_WRITE || e.button > 0) return;
+  e.preventDefault();
+  const box = document.getElementById('miniPitch'), el = document.createElement('div');
+  el.className = 'pitch-lasso';
+  box.appendChild(el);
+  pitchLasso = { r: box.getBoundingClientRect(), x0: e.clientX, y0: e.clientY, el, add: e.shiftKey || e.metaKey || e.ctrlKey, moved: false };
+  window.addEventListener('pointermove', movePitchLasso);
+  window.addEventListener('pointerup', endPitchLasso, { once: true });
+  window.addEventListener('pointercancel', endPitchLasso, { once: true });
+}
+const lassoBox = (L, e) => ({ left: Math.min(L.x0, e.clientX), right: Math.max(L.x0, e.clientX), top: Math.min(L.y0, e.clientY), bottom: Math.max(L.y0, e.clientY) });
+function movePitchLasso(e) {
+  const L = pitchLasso;
+  if (!L) return;
+  if (Math.hypot(e.clientX - L.x0, e.clientY - L.y0) > 4) L.moved = true;
+  const b = lassoBox(L, e);
+  Object.assign(L.el.style, { left: `${b.left - L.r.left}px`, top: `${b.top - L.r.top}px`, width: `${b.right - b.left}px`, height: `${b.bottom - b.top}px` });
+}
+function endPitchLasso(e) {
+  const L = pitchLasso;
+  if (!L) return;
+  pitchLasso = null;
+  window.removeEventListener('pointermove', movePitchLasso);
+  L.el.remove();
+  if (!L.add) pitchSel.clear();   // simple clic sur l'herbe : sélection vidée
+  if (L.moved) {
+    const b = lassoBox(L, e);
+    document.querySelectorAll('#miniPitch [data-token]').forEach(t => {
+      const d = t.querySelector('.pt-dot').getBoundingClientRect(), cx = d.left + d.width / 2, cy = d.top + d.height / 2;
+      if (cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom) pitchSel.add(t.dataset.token);
+    });
+  }
+  renderPitch();
+}
+
+/* Couleurs de maillot (COLOR_PALETTE, app.js), près du pion. Un pion de la
+   sélection habille toute la sélection ; « Tous les pions », tout le terrain. */
 function openPitchPalette(id, x, y) {
   closePitchPalette();
   const pal = document.createElement('div');
@@ -158,7 +243,8 @@ function openPitchPalette(id, x, y) {
   pal.id = 'pitchPalette';
   pal.setAttribute('role', 'dialog');
   pal.setAttribute('aria-label', 'Couleur du maillot');
-  pal.innerHTML = `<span class="pp-title">Maillot | ${escapeHtml(tokenName(pitchPlayer(id)))}</span>
+  const sel = pitchSel.has(id) && pitchSel.size > 1 ? [...pitchSel] : null;
+  pal.innerHTML = `<span class="pp-title">Maillot | ${sel ? `${sel.length} pions sélectionnés` : escapeHtml(tokenName(pitchPlayer(id)))}</span>
     <div class="pp-colors">${COLOR_PALETTE.map((c, i) => `<button type="button" data-color="${c}" style="background:${c}" title="${COLOR_NAMES[i]}" aria-label="${COLOR_NAMES[i]}"></button>`).join('')}</div>
     <label class="pp-all"><input type="checkbox" id="ppAll"> Tous les pions</label>`;
   document.body.appendChild(pal);
@@ -169,12 +255,9 @@ function openPitchPalette(id, x, y) {
   pal.addEventListener('click', (e) => {
     const b = e.target.closest('[data-color]');
     if (!b) return;
-    pitchColor = b.dataset.color;
-    const ids = document.getElementById('ppAll').checked ? Object.keys(terrain) : [id];
-    ids.forEach(k => { if (terrain[k]) terrain[k] = [terrain[k][0], terrain[k][1], pitchColor]; });
+    const ids = document.getElementById('ppAll').checked ? Object.keys(terrain) : sel || [id];
     closePitchPalette();
-    markDirty();
-    renderPitch();
+    colorPitchTokens(ids, b.dataset.color);
   });
   setTimeout(() => document.addEventListener('pointerdown', closePitchOutside), 0);
   document.addEventListener('keydown', closePitchOnEscape);

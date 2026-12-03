@@ -1,10 +1,10 @@
 /* ============================================================
    LMFC Performance — videos-page.js (staff)
    Organisation progressive, pensée pour le téléphone :
-     1. Vue d'ensemble : « À traiter » (séquences envoyées par les
-        joueurs, pas encore commentées) puis la liste des joueurs,
-        chacun résumé en une ligne (« 2 vidéos · 3 séquences » + « 1 à
-        traiter »).
+     1. Vue d'ensemble : la liste des joueurs seule, chacun résumé en
+        une ligne (« 2 vidéos | 3 séquences », « Nouveau » s'il a envoyé
+        des séquences que le staff n'a pas encore ouvertes, barre des
+        vidéos regardées en %). Aucune séquence n'est affichée ici.
      2. Un joueur : ses vidéos rangées par vidéo, avec leurs séquences
         (player-videos.js, le même affichage que l'onglet Vidéos de la
         fiche joueur).
@@ -17,6 +17,7 @@
 let myProfile = null;
 let playersCache = [];
 let videosCache = [];
+let watchCache = new Map();   // vidéos regardées par joueur (video_watch_summary, lmfc_v58.sql)
 let seqsCache = [];
 let urlCache = new Map();   // id vidéo → URL signée (miniatures, lecture)
 let vpQuery = pageState().vpQuery || '';
@@ -64,18 +65,19 @@ const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 const shortDate = (d) => new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
 
 /* ---------- Chargement (vue d'ensemble) ----------
-   Mesure (lot 2) : les miniatures de « À traiter » lisaient chacune la vidéo
-   source (15 Mo pour 8 séquences). Les séquences arrivent sans miniature ni
-   lien ; seules celles à traiter reçoivent ensuite leur image fixe (thumb),
-   et un lien de lecture seulement s'il leur en manque une. */
+   Les séquences arrivent sans miniature ni lien : la vue d'ensemble n'en
+   montre aucune, elle ne s'en sert que pour compter (vidéos, séquences, nouvelles). */
 async function loadVideos(playersQuery = null) {
   const box = document.getElementById('vpView');
   try {
-    const [pRes, vRes, sRes] = await Promise.all([
+    const [pRes, vRes, sRes, wRes] = await Promise.all([
       playersQuery || { data: playersCache },
       sb.from('player_videos').select('id, player_id, titre, storage_path, created_at, thumb').order('created_at', { ascending: false }),
       sb.from('video_sequences').select(SEQ_LIST_COLS).order('start_sec'),
+      sb.rpc('video_watch_summary'),
     ]);
+    if (wRes.error && wRes.error.code !== 'PGRST202') console.warn('Vidéos regardées indisponibles', wRes.error.message);
+    watchCache = new Map((wRes.data || []).map(w => [Number(w.player_id), w]));
     if (pRes.error) console.error('Joueurs illisibles', pRes.error);
     if (vRes.error) throw vRes.error;
     if (sRes.error) console.warn('Séquences indisponibles (platform_v2.sql non passée ?) :', sRes.error.message);
@@ -84,15 +86,6 @@ async function loadVideos(playersQuery = null) {
     videosCache = (vRes.data || []).filter(v => ids.has(v.player_id));
     seqsCache = (sRes.data || []).filter(s => ids.has(s.player_id));
     render();
-    // Afficher d'abord : miniatures fixes, puis liens de lecture, arrivent en fond.
-    // (Avant : la page attendait le Worker et restait sur « Chargement… » s'il ne répondait pas.)
-    const todo = toSeeOf(seqsCache);
-    const thumbs = await seqThumbs(todo);
-    todo.forEach(s => { s.thumb = thumbs.get(s.id) || null; });
-    patchThumbs(box);
-    await signUrls(videosCache.filter(v => todo.some(s => s.video_id === v.id && !s.thumb)));
-    patchThumbs(box);
-    signUrls(videosCache.filter(v => todo.some(s => s.video_id === v.id)));   // prêts avant le clic
   } catch (e) {
     console.error('Vidéos illisibles', e);
     box.innerHTML = `<p class="text-danger">${escapeHtml(e.message)} <button class="btn btn-sm" type="button" data-retry>Réessayer</button></p>`;
@@ -127,27 +120,6 @@ async function uploadPlayers() {
   return { players, prefer: cur ? (p) => playerInTeam(p, cur) : null };
 }
 
-/* Vignettes arrivées après l'affichage (vue d'ensemble) : seules elles changent,
-   la recherche en cours et le défilement restent en place. */
-function patchThumbs(box) {
-  if (view.player) return;
-  box.querySelectorAll('.vp-card[data-seq]').forEach(card => {
-    const s = seqsCache.find(x => x.id === Number(card.dataset.seq));
-    const old = card.querySelector('.vthumb');
-    if (!s || !old) return;
-    const tmp = document.createElement('span');
-    tmp.innerHTML = thumbHtml(urlCache.get(s.video_id), s.start_sec, fmtDur(s.end_sec - s.start_sec), s.thumb);
-    if (old.outerHTML !== tmp.firstElementChild.outerHTML) old.replaceWith(tmp.firstElementChild);
-  });
-  loadThumbs(box);
-}
-/* Miniatures fixes des séquences affichées (lmfc_v18.sql), en une requête. */
-async function seqThumbs(list) {
-  if (!list.length) return new Map();
-  const { data, error } = await sb.from('video_sequences').select('id, thumb').in('id', list.map(s => s.id)).not('thumb', 'is', null);
-  if (error) { console.warn('Miniatures indisponibles', error.message); return new Map(); }
-  return new Map((data || []).map(r => [r.id, r.thumb]));
-}
 /* URL signées en une seule requête (miniatures sans image fixe ; la lecture signe à l'ouverture). */
 async function signUrls(videos) {
   const missing = videos.filter(v => !urlCache.has(v.id));
@@ -178,19 +150,9 @@ window.addEventListener('popstate', (e) => {
 
 /* ---------- Rendu ---------- */
 const toSeeOf = (list) => list.filter(seqToSee).sort((a, b) => new Date(b.submitted_at) - new Date(a.submitted_at));
-/* Séquence à traiter : miniature, titre, joueur, vidéo, statut, note du joueur. */
-function seqCard(s) {
-  const v = videosCache.find(x => x.id === s.video_id), len = s.end_sec - s.start_sec, note = (s.player_note || '').trim();
-  const n = (s.drawings || []).length;
-  return `<button type="button" class="vp-card" data-open-video="${s.video_id}" data-seq="${s.id}">
-    ${thumbHtml(urlCache.get(s.video_id), s.start_sec, fmtDur(len), s.thumb)}
-    <span class="vp-card-body">
-      <span class="vp-card-top"><strong>${escapeHtml(s.label || 'Séquence')}</strong>${statusPill(s, 'staff')}</span>
-      <span class="vp-card-meta">${escapeHtml(fullName(playersCache.find(p => p.id === s.player_id)))} | ${escapeHtml(v?.titre || 'Vidéo')} | ${n ? plural(n, 'annotation', 'annotations') : 'sans habillage'}${s.submitted_at ? ` | envoyée le ${escapeHtml(shortDate(s.submitted_at))}` : ''}</span>
-      ${note ? `<em>« ${escapeHtml(note.length > 90 ? `${note.slice(0, 87)}…` : note)} »</em>` : ''}
-    </span>
-  </button>`;
-}
+/* Nouvelle séquence : envoyée par le joueur, pas encore ouverte ni commentée par le staff
+   (statut « Envoyé », video-status.js). Ouverte (seen_at) ou répondue, elle n'est plus nouvelle. */
+const seqIsNew = (s) => seqStatus(s) === 'sent';
 
 function render() {
   const p = view.player && playersCache.find(x => x.id === view.player);
@@ -213,31 +175,24 @@ function render() {
   view.player = null;
   unmountPlayerVideos();
   document.getElementById('videosTitle').textContent = 'Vidéos joueurs';
-  const todo = toSeeOf(seqsCache), reader = isReader(myProfile.role);
-  document.getElementById('videosSub').textContent = reader
-    ? (todo.length ? `${plural(todo.length, 'séquence envoyée', 'séquences envoyées')} par les joueurs, en attente d’un retour du staff.` : 'Consultation : vidéos et séquences des joueurs du club.')
-    : todo.length
-    ? `${plural(todo.length, 'séquence envoyée', 'séquences envoyées')} par vos joueurs à traiter.`
-    : 'Rien à traiter pour l’instant : les séquences envoyées par vos joueurs apparaîtront ici.';
-
   const stats = playersCache.map(pl => {
     const vids = videosCache.filter(v => v.player_id === pl.id), seqs = seqsCache.filter(s => s.player_id === pl.id);
     const last = [...vids.map(v => v.created_at), ...seqs.map(s => s.submitted_at || s.created_at)].filter(Boolean).sort().pop();
-    return { pl, vids: vids.length, seqs: seqs.length, todo: seqs.filter(seqToSee).length, last };
+    return { pl, vids: vids.length, seqs: seqs.length, fresh: seqs.filter(seqIsNew).length, last };
   });
+  const freshPlayers = stats.filter(x => x.fresh).length, reader = isReader(myProfile.role);
+  document.getElementById('videosSub').textContent = freshPlayers
+    ? `${plural(freshPlayers, 'joueur a', 'joueurs ont')} de nouvelles séquences à consulter.`
+    : reader ? 'Consultation : vidéos et séquences des joueurs du club.' : 'Aucune nouvelle séquence : choisissez un joueur pour voir ses vidéos.';
+
   const shown = stats
     .filter(x => !vpQuery || searchKey(fullName(x.pl)).includes(searchKey(vpQuery)))
-    .sort((a, b) => (b.todo - a.todo) || String(b.last || '').localeCompare(String(a.last || '')) || fullName(a.pl).localeCompare(fullName(b.pl), 'fr'));
+    .sort((a, b) => (Math.sign(b.fresh) - Math.sign(a.fresh)) || String(b.last || '').localeCompare(String(a.last || '')) || fullName(a.pl).localeCompare(fullName(b.pl), 'fr'));
   const box = document.getElementById('vpView');
   const canPick = canManagePlayerVideos(myProfile.role) && videosCache.length > 0;
   if (!canPick) vsel.on = false;
   if (vsel.on) return renderVideoPick(box, shown);
   box.innerHTML = `
-    ${todo.length ? `<section class="vp-section" aria-labelledby="vpTodoTitle">
-      <h2 id="vpTodoTitle">À traiter<span class="vp-count">${todo.length}</span></h2>
-      <p class="pvx-lead">${reader ? 'Séquences envoyées par les joueurs, en attente d’un retour du staff.' : 'Séquences que vos joueurs vous ont envoyées, en attente de votre retour.'}</p>
-      <div class="vp-cards">${todo.map(seqCard).join('')}</div>
-    </section>` : ''}
     <section class="vp-section" aria-labelledby="vpPlayersTitle">
       <div class="vp-section-head">
         <h2 id="vpPlayersTitle">Joueurs</h2>
@@ -248,14 +203,14 @@ function render() {
         <button type="button" class="vp-player" data-player="${x.pl.id}">
           <span class="vp-avatar" aria-hidden="true">${escapeHtml(initials(x.pl))}</span>
           <span class="vp-player-main">
-            <strong>${escapeHtml(fullName(x.pl))}</strong>
+            <span class="vp-player-name"><strong>${escapeHtml(fullName(x.pl))}</strong>${x.fresh ? `<span class="vp-new" title="${escapeHtml(plural(x.fresh, 'nouvelle séquence', 'nouvelles séquences'))} pas encore consultée${x.fresh > 1 ? 's' : ''}">Nouveau<span class="sr-only"> : ${escapeHtml(plural(x.fresh, 'séquence', 'séquences'))}</span></span>` : ''}</span>
             <span>${x.vids || x.seqs ? `${plural(x.vids, 'vidéo', 'vidéos')} | ${plural(x.seqs, 'séquence', 'séquences')}` : 'Aucune vidéo'}</span>
+            ${vpWatch(watchCache.get(x.pl.id))}
           </span>
-          ${x.todo ? `<span class="vw-status is-attn" title="À traiter"><span class="sr-only">À traiter : </span>${x.todo}</span>` : x.last ? `<span class="vp-last">${escapeHtml(shortDate(x.last))}</span>` : ''}
+          ${x.last ? `<span class="vp-last">${escapeHtml(shortDate(x.last))}</span>` : ''}
           <span class="vp-chevron" aria-hidden="true">›</span>
         </button>`).join('') : '<p class="vp-empty">Aucun joueur ne correspond.</p>'}</div>
     </section>`;
-  loadThumbs(box);
 }
 
 /* Vidéos des joueurs affichés (recherche), groupées par joueur, dans l'ordre de la liste. */
@@ -314,18 +269,6 @@ document.getElementById('vpView').addEventListener('click', (e) => {
   if (view.player) return;   // vue d'un joueur : player-videos.js gère ses clics
   if (vsel.on) return videoPickClick(e);
   if (e.target.closest('[data-vsel-start]')) { vsel.on = true; return render(); }
-  const open = e.target.closest('[data-open-video]');
-  if (open) {
-    const v = videosCache.find(x => x.id === Number(open.dataset.openVideo));
-    if (!v) return;
-    return openVideoWorkspace({ video: v, url: urlCache.get(v.id), player: playersCache.find(p => p.id === v.player_id),
-      profile: myProfile, seqId: Number(open.dataset.seq) || null, onChange: loadVideos,
-      // « À traiter », dans l'ordre affiché : Précédent / Suivant dans le lecteur.
-      playlist: seqPlaylist([...document.querySelectorAll('#vpView [data-open-video][data-seq]')], (b) => {
-        const s = seqsCache.find(x => x.id === Number(b.dataset.seq)), vid = s && videosCache.find(x => x.id === s.video_id);
-        return vid && { seqId: s.id, video: vid, player: playersCache.find(p => p.id === vid.player_id), label: s.label, url: urlCache.get(vid.id) };
-      }) });
-  }
   const pl = e.target.closest('[data-player]');
   if (pl) return goTo(Number(pl.dataset.player));
 });
@@ -342,3 +285,14 @@ document.getElementById('vpBack').addEventListener('click', () => {
   if (navDepth > 0) history.back();
   else goTo(null, false);
 });
+
+/* Part des vidéos mises à disposition du joueur qu'il a regardées (video_watch_summary,
+   lmfc_v58.sql : regardée = 80 % de sa durée lue), en barre de 0 à 100 %. Sans vidéo : rien. */
+function vpWatch(w) {
+  if (!w?.videos) return '';
+  const pct = Math.round(100 * w.vues / w.videos);
+  const title = `${pct} % des vidéos regardées (${w.vues} sur ${w.videos})`;
+  return `<span class="vp-progress${pct >= 100 ? ' is-done' : ''}" title="${escapeHtml(title)}">
+    <span class="vp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${escapeHtml(title)}"><span style="width:${pct}%"></span></span>
+    <b aria-hidden="true">${pct} %</b></span>`;
+}

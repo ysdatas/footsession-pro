@@ -20,6 +20,8 @@ const MV = { match: null, videos: [], busy: false };
 const mvCan = () => ['admin', 'coach', 'analyste'].includes(myProfile?.role);
 const mvExt = (name) => (/\.([a-z0-9]{1,8})$/i.exec(name)?.[1] || 'mp4').toLowerCase();
 const mvSheet = () => [...(editing?.rows?.keys() || [])];
+/* Joueurs qui doivent avoir la vidéo : la feuille, et ceux qui ont accès au match (match-access.js, lmfc_v76.sql). */
+const mvTargets = () => [...new Set([...mvSheet(), ...(typeof maPlayers === 'function' ? maPlayers() : [])])];
 const mvTitle = (m) => `Match contre ${m.adversaire || 'adversaire'} – ${fmtDateFr(m.date_match)}`;
 
 /* À l'ouverture d'un match (openMatch) : ses vidéos, ou rien pour un nouveau match. */
@@ -47,13 +49,13 @@ async function mvLoad() {
 }
 
 function mvDraw() {
-  const sheet = mvSheet();
+  const sheet = mvTargets();
   document.getElementById('mvList').innerHTML = MV.videos.length ? MV.videos.map((rows, i) => {
     const missing = sheet.filter(pid => !rows.some(r => r.player_id === pid)).length;
     return `<article class="mv-item">
       <div class="mv-what"><b>${escapeHtml(rows[0].titre)}</b><small>${rows.length} joueur${rows.length > 1 ? 's' : ''} la voi${rows.length > 1 ? 'ent' : 't'}</small></div>
       <div class="mv-acts"><button type="button" class="btn btn-sm btn-primary" data-mv-xml="${i}">Importer un XML Sportscode</button>
-        ${missing ? `<button type="button" class="btn btn-sm" data-mv-give="${i}">La donner aussi à ${missing} joueur${missing > 1 ? 's' : ''} de la feuille</button>` : ''}</div>
+        ${missing ? `<button type="button" class="btn btn-sm" data-mv-give="${i}">La donner aussi à ${missing} joueur${missing > 1 ? 's' : ''} (feuille et accès au match)</button>` : ''}</div>
     </article>`;
   }).join('') + `<a class="btn btn-sm mv-open" href="analyse-match?id=${MV.match.id}">Ouvrir l’analyse du match</a>`
     : '<p class="text-muted mv-empty">Aucune vidéo pour ce match. Envoyez-la une fois : chaque joueur de la feuille la reçoit.</p>';
@@ -106,7 +108,7 @@ document.getElementById('mvBox')?.addEventListener('click', async (e) => {
   const rows = MV.videos[Number((xml || give).dataset.mvXml ?? (xml || give).dataset.mvGive)];
   if (give) {
     give.disabled = true;
-    const missing = mvSheet().filter(pid => !rows.some(r => r.player_id === pid)), refused = await mvGive(rows[0], missing);
+    const missing = mvTargets().filter(pid => !rows.some(r => r.player_id === pid)), refused = await mvGive(rows[0], missing);
     toast(refused ? `${missing.length - refused} de plus ; ${refused} refusé${refused > 1 ? 's' : ''}.` : `${missing.length} joueur${missing.length > 1 ? 's la reçoivent' : ' la reçoit'} aussi.`, refused ? 'info' : 'success');
     return mvLoad();
   }

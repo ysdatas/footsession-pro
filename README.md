@@ -364,6 +364,14 @@ staff les partage. Ce n'est plus « un coach ne voit que ses données ».
 93. supabase/lmfc_v75.sql                  la vidéo d'un match : player_videos.match_id (Retours de match › « Vidéo et
                                            analyse », envoyée une fois, une ligne par joueur de la feuille) ; témoin
                                            match_videos_ok() ; après lmfc_v74.sql ; retour arrière : lmfc_v75_retour.sql
+94. supabase/lmfc_v76.sql                  l'accès des joueurs à un match : matches.acces_joueurs (aucun, équipe,
+                                           feuille, joueurs choisis) ; my_matches() (témoin) : infos, score et sa
+                                           vidéo du match, rien d'autre ; après lmfc_v75.sql ; retour arrière :
+                                           lmfc_v76_retour.sql
+95. supabase/lmfc_v77.sql                  droits d'accès des séances réservés à l'administrateur principal
+                                           (clubs.admin_principal) : remplacer ADRESSE@A.REMPLACER avant d'exécuter ;
+                                           is_admin_principal() (témoin) ; après lmfc_v76.sql ; retour arrière :
+                                           lmfc_v77_retour.sql
 ```
 
 ### `lmfc_v24.sql` + `lmfc_v25.sql` — bibliothèque vidéo
@@ -736,7 +744,9 @@ prénom/nom, et les valeurs numériques ne peuvent pas être prises pour un nom.
   events, souris et doigt ; un clic le pose sur la ligne du bas), un pion se déplace ou sort du
   terrain pour être retiré (Suppr au clavier), « Vider ». Clic droit (ou appui long) sur un
   pion : couleur du maillot (`COLOR_PALETTE`), pour lui ou tous les pions ; les suivants prennent
-  la dernière couleur. Placement : `sessions.terrain` (`[x %, y %, couleur]`), enregistré
+  la dernière couleur. Plusieurs pions : un clic (ou toucher) sélectionne un pion, un cadre tracé
+  sur l'herbe prend ceux qu'il couvre (Maj : ajoute) ; la barre sous le terrain habille la
+  sélection d'une même couleur en une fois (« Tout », « Aucun »). Placement : `sessions.terrain` (`[x %, y %, couleur]`), enregistré
   automatiquement, repris en page 1 du PDF complet à droite des présences (noms sur 3 colonnes
   plus étroites) et, au choix, dans la fiche coach (un quart de page). Les noms des joueurs (présences, bilan, retours de match)
   ouvrent leur fiche (`playerLink`, `app.js`).
@@ -954,6 +964,16 @@ prénom/nom, et les valeurs numériques ne peuvent pas être prises pour un nom.
   du match envoyée une fois depuis le match : chaque joueur de la feuille la reçoit (une ligne player_videos par
   joueur sur le même fichier, reliée au match), « La donner aussi » aux joueurs ajoutés depuis ; « Importer un XML
   Sportscode » ouvre la même fenêtre que l'Analyse. Staff vidéo (admin, coach, analyste) ; la RLS décide par joueur.
+- **Accès des joueurs à un match** (Retours de match › un match, `match-access.js`, lmfc_v76.sql) — Personne (défaut),
+  l'équipe du match, la feuille de match ou des joueurs choisis. Le joueur le retrouve dans Mes vidéos › Matchs
+  (`my_matches()`) : infos, score et sa vidéo du match ; jamais le commentaire, « À retenir » ni les notes du staff.
+  « La donner aussi » donne la vidéo du match à la feuille et aux joueurs qui ont accès.
+- **Vidéos joueurs** (`videos-page.js`) — la liste des joueurs seule ; « Nouveau » quand un joueur a envoyé des
+  séquences que le staff n'a pas ouvertes ; barre des vidéos regardées en % (`video_watch_summary`, lmfc_v58.sql).
+  Les séquences ne s'affichent qu'en ouvrant un joueur. Le joueur télécharge chaque vidéo reçue (Mes vidéos, bouton
+  à droite de la carte ; lien signé par le Worker, qui ne signe que ce que la RLS lui laisse voir, `?dl=1`).
+- **Droits d'accès des séances** (`session-access.js`, lmfc_v77.sql) — réglés par l'administrateur principal seul
+  (`clubs.admin_principal`, `is_admin_principal()`, `set_admin_principal()` pour passer la main).
 - **Analyse d'un match** (`analyse-match.html?id=`, `analyse-match-page.js`, « Ouvrir l'analyse du match » depuis la
   rubrique) — les blocs de l'onglet Analyse (Avec ballon / Sans ballon, terrains, zones, tableaux, lecture) pour tous
   les joueurs qui ont la vidéo du match, menu « Joueur » en plus (anFetchMatch) ; timeline du match : la vidéo

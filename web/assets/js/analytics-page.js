@@ -90,7 +90,7 @@ async function load() {
     // (avant : séances, puis présences, puis les 6 mois). Le RLS restreint au périmètre autorisé.
     // Équipes de la séance et du joueur : pour ne compter que les catégories choisies (analytics-cats.js).
     let query = sb.from('sessions')
-      .select('id, titre, date_seance, duree_min, principes_jeu, team_id, other_team_ids, procedures(id, duree_min, effectif, taille_terrain, principes_jeu, type_procede, nb_sequences, duree_sequence_min, temps_recup_min), attendance(present, statut, players(team_id, other_team_ids))')
+      .select('id, titre, date_seance, duree_min, principes_jeu, team_id, other_team_ids, procedures(id, duree_min, effectif, taille_terrain, principes_jeu, type_procede, nb_sequences, duree_sequence_min, temps_recup_min), attendance!session_id(present, statut, players(team_id, other_team_ids))')
       .gte('date_seance', range.from).lte('date_seance', range.to).is('fusionnee_dans', null);   // séance fusionnée : lmfc_v52.sql
     if (sel.length) query = query.or(catsFilter(sel));
     const { data: found, error } = await query.order('date_seance');

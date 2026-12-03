@@ -175,15 +175,6 @@ function watchMatch(w, f) {
   if (f === 'aucune') return w.vues + w.ouvertes === 0;
   return w.vues < w.videos;   // reste
 }
-/* Anneau : vidéos regardées sur vidéos envoyées (« 7/10 », 70 %). Regardée = 80 % de sa durée lue (lmfc_v58.sql). */
-function watchRing(w) {
-  if (!w?.videos) return '';
-  const pct = Math.round(100 * w.vues / w.videos), rest = w.videos - w.vues;
-  const title = `${w.vues} vidéo${w.vues > 1 ? 's' : ''} regardée${w.vues > 1 ? 's' : ''} sur ${w.videos} (${pct} %)`
-    + (rest ? ` – ${rest} à regarder${w.ouvertes ? `, dont ${w.ouvertes} ouverte${w.ouvertes > 1 ? 's' : ''} sans être regardée${w.ouvertes > 1 ? 's' : ''}` : ''}` : '')
-    + (w.derniere ? ` – dernière lecture le ${new Date(w.derniere).toLocaleDateString('fr-FR')}` : ' – jamais ouvertes');
-  return `<span class="pr-watch${rest ? '' : ' is-done'}" style="--p:${pct}" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"><b>${w.vues}/${w.videos}</b></span>`;
-}
 function renderPlayersBulk() {
   const box = document.getElementById('playersBulk');
   if (!pickPlayers.on) { box.innerHTML = ''; return; }
@@ -274,7 +265,6 @@ function playerRow(p) {
     num(p.height_cm) !== null ? `<span title="Taille">${frNum(p.height_cm / 100, 2)} m</span>` : '',
     num(p.weight_kg) !== null ? `<span title="Poids">${frNum(p.weight_kg, 1)} kg</span>` : '',
     p.poste ? `<span class="pr-poste" title="Poste">${escapeHtml(p.poste)}</span>` : '',
-    watchRing(p.watch),
   ].filter(Boolean).join('');
   if (pickPlayers.on) {
     const on = pickPlayers.ids.has(p.id);

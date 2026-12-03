@@ -135,7 +135,6 @@
 .sr-up { color: var(--danger); }
 .sr-down { color: var(--success); }
 .sr-miss-n { display: block; color: var(--gold); font-family: var(--font-main); font-size: var(--fs-xs); }   /* sous le nombre : le tableau tient dans la largeur */
-.sr-method { max-width: 90ch; margin: 4px 0 0; color: var(--text-secondary); font-size: var(--fs-xs); line-height: 1.5; }
 
 /* RPE attendue (lmfc_v34.sql) : écart moyenne déclarée − attendue */
 .rpe-gap { font-family: var(--font-num); }
