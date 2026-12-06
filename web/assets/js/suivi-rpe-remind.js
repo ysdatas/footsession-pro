@@ -1,14 +1,15 @@
 /* ============================================================
    LMFC Performance — suivi-rpe-remind.js (suivi-rpe)
    Relances RPE (lmfc_v50.sql) : une cloche sur chaque case « … » (le
-   joueur peut encore répondre, il a un compte) et « Notifier toute
-   l'équipe – RPE du jour » (la dernière journée encore ouverte de
-   l'équipe affichée). La base choisit les destinataires, trace la
+   joueur peut encore répondre, il a un compte), à cliquer autant de fois
+   qu'on veut. Un seul bouton « Notification » : on choisit quoi envoyer à
+   l'équipe affichée — RPE du jour (la dernière journée encore ouverte),
+   courbatures du jour, ou un questionnaire affecté à l'équipe. La base choisit les destinataires, trace la
    relance (sans délai depuis lmfc_v79.sql : on relance quand on veut) ;
    le Worker (/api/push/rpe) livre sur les téléphones et rend compte. La
    page n'envoie que des identifiants. Sans lmfc_v50.sql : ni cloche ni bouton.
-   « Courbatures du jour » et « Formulaire… » (lmfc_v79.sql) : la fenêtre de
-   relance commune (remind-ui.js), pour les joueurs de l'équipe affichée.
+   Courbatures et questionnaires (lmfc_v79.sql) : la fenêtre de relance
+   commune (remind-ui.js), pour les joueurs de l'équipe affichée.
    SR.remind : Map « séance:joueur » → dernière relance { at, delivered }.
    Dépend de suivi-rpe-page.js (SR, srKey…), app.js, supabase-client.js (siteApi).
    ============================================================ */
@@ -84,15 +85,16 @@ function srTodayCols() {
   const day = open.at(-1)?.s.date_seance;
   return open.filter(x => x.s.date_seance === day);
 }
+/* « Notification » : visible pour le staff qui relance (sans lmfc_v50.sql : rien) ; le choix se fait dans la fenêtre. */
 function srTeamBtn() {
-  const btn = document.getElementById('btnSrRemind');
+  const btn = document.getElementById('btnSrNotify');
   if (!btn) return;
   btn.classList.toggle('hidden', SR.remind === null || !SR_REMIND_ROLES.includes(window.CURRENT_PROFILE?.role));
-  btn.disabled = !srCanRemind() || !srTodayCols().length;
+  btn.disabled = !srCanRemind();
 }
 
 async function srTeamRemind() {
-  const btn = document.getElementById('btnSrRemind'), team = (window.CLUB_TEAMS || []).find(t => t.id === SR.team);
+  const btn = document.getElementById('btnSrNotify'), team = (window.CLUB_TEAMS || []).find(t => t.id === SR.team);
   const cols = srTodayCols().map(({ s, j }) => {
     const col = SR.players.map((p, i) => ({ p, c: SR.cells[i][j] })).filter(x => x.c === 'wait');
     const to = col.filter(x => srRemindable(x.c, s, x.p)).map(x => x.p);
@@ -105,7 +107,7 @@ async function srTeamRemind() {
     + (c.to.length ? ` – ${c.to.map(playerFullName).join(', ')}` : '')
     + (c.again ? `. Dont ${c.again} déjà relancé${c.again > 1 ? 's' : ''} récemment` : '') + (c.noAccount ? `. Sans compte : ${c.noAccount}` : '') + '.');
   if (!await confirmDialog(`Notifier l’équipe ${team?.nom || ''} – RPE du ${srShort(cols[0].s.date_seance)} ? ${total} joueur${total > 1 ? 's' : ''} sans réponse recevront un rappel sur leur téléphone.\n\n${lines.join('\n')}`, { ok: 'Envoyer' })) return;
-  btn.disabled = true;
+  btn.disabled = true;   // rendu par loadSr (srTeamBtn)
   const res = [];
   for (const c of cols.filter(x => x.to.length)) {
     try { res.push(...srOutcome(await srRemindSend(c.s, c.to.map(p => p.id)))); } catch (e) {
@@ -129,41 +131,55 @@ async function srTeamRemind() {
 const SR_SORE_ROLES = ['admin', 'coach', 'prepa'], SR_FORM_ROLES = ['admin', 'prepa'];
 const srTeamName = () => (window.CLUB_TEAMS || []).find(t => t.id === SR.team)?.nom || '';
 const srRemindPlayers = () => SR.players.map(p => ({ id: p.id, name: playerFullName(p) }));
-function srOtherBtns() {
-  const role = window.CURRENT_PROFILE?.role, on = SR.remind !== null;
-  document.getElementById('btnSrSore')?.classList.toggle('hidden', !on || !SR_SORE_ROLES.includes(role));
-  document.getElementById('btnSrForm')?.classList.toggle('hidden', !on || !SR_FORM_ROLES.includes(role));
-}
 function srSoreRemind() {
-  if (!SR.players.length) return toast('Aucun joueur dans cette équipe.');
   openRemindDialog({ kind: 'courbatures', players: srRemindPlayers(),
     label: `${srTeamName()} : les joueurs qui ont une séance aujourd’hui et n’ont pas rempli leurs courbatures.` });
 }
-/* Formulaire : les formulaires actifs affectés à l'équipe affichée (la RLS ne rend que ceux que le compte gère). */
-async function srFormRemind() {
-  if (!SR.players.length) return toast('Aucun joueur dans cette équipe.');
+/* Questionnaires actifs affectés à l'équipe affichée (la RLS ne rend que ceux que le compte gère). */
+async function srTeamForms() {
   const { data, error } = await sb.from('custom_forms').select('id, titre, custom_form_teams!inner(team_id)')
     .eq('actif', true).is('source', null).eq('custom_form_teams.team_id', SR.team).order('titre');
-  if (error) { console.error('Formulaires illisibles', error); return toast(error.message, 'error'); }
-  if (!data.length) return toast(`Aucun formulaire actif pour ${srTeamName() || 'cette équipe'}.`);
-  const pick = el('select', { id: 'srFormPick', 'aria-label': 'Formulaire à rappeler' });
-  pick.innerHTML = data.map(f => `<option value="${f.id}">${escapeHtml(f.titre)}</option>`).join('');
+  if (error) console.error('Questionnaires illisibles', error);
+  return { forms: data || [], error };
+}
+
+/* « Notification » : une fenêtre, un choix (RPE du jour, courbatures du jour, un questionnaire), puis la fenêtre d'envoi. */
+async function srNotify() {
+  if (!SR.players.length) return toast('Aucun joueur dans cette équipe.');
+  const role = window.CURRENT_PROFILE?.role, cols = srTodayCols(), team = srTeamName();
+  const { forms, error } = SR_FORM_ROLES.includes(role) ? await srTeamForms() : { forms: [] };
+  const day = cols[0]?.s;
+  const opts = [
+    { v: 'rpe', t: 'RPE du jour', off: !cols.length,
+      d: day ? `${day.match ? 'Match' : 'Séance'} du ${srShort(day.date_seance)} : les joueurs qui n’ont pas répondu` : 'Aucune séance dont la saisie est encore ouverte' },
+    SR_SORE_ROLES.includes(role) && { v: 'sore', t: 'Courbatures du jour', d: 'Les joueurs qui ont une séance aujourd’hui et ne les ont pas remplies' },
+    ...forms.map(f => ({ v: `f${f.id}`, t: f.titre, d: 'Questionnaire : les joueurs qui ne l’ont pas encore rempli' })),
+  ].filter(Boolean);
+  const first = opts.find(o => !o.off);
+  const list = el('div', { class: 'remind-list sr-notify-list', role: 'radiogroup', 'aria-labelledby': 'srNotifyTitle' });
+  list.innerHTML = opts.map(o => `<label class="sr-notify-opt${o.off ? ' is-off' : ''}"><input type="radio" name="srNotify" value="${o.v}"${o.off ? ' disabled' : ''}${o === first ? ' checked' : ''}>
+    <span><strong>${escapeHtml(o.t)}</strong><small>${escapeHtml(o.d)}</small></span></label>`).join('');
+  const note = SR_FORM_ROLES.includes(role) ? el('p', { class: 'text-muted sr-notify-note' }, error ? `Questionnaires illisibles : ${error.message}`
+    : forms.length ? '' : `Aucun questionnaire actif affecté à ${team || 'cette équipe'} (Formulaires).`) : '';
   const cancel = el('button', { type: 'button', class: 'btn' }, 'Annuler');
   const go = el('button', { type: 'button', class: 'btn btn-primary' }, 'Continuer');
+  go.disabled = !first;
   const box = el('div', { class: 'modal-backdrop open dlg' },
-    el('div', { class: 'modal dlg-box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'srFormTitle' },
-      el('h2', { class: 'as-h3', id: 'srFormTitle' }, 'Notifier : un formulaire'),
-      el('div', { class: 'field' }, el('label', { class: 'field-label', for: 'srFormPick' }, 'Formulaire'), pick),
-      el('p', { class: 'dlg-body' }, `${srTeamName()} : la fenêtre suivante dit qui recevra un rappel (ceux qui ne l’ont pas encore rempli).`),
-      el('div', { class: 'modal-actions' }, cancel, go)));
+    el('div', { class: 'modal dlg-box remind-box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'srNotifyTitle' },
+      el('h2', { class: 'as-h3', id: 'srNotifyTitle' }, `Notification${team ? ` – ${team}` : ''}`),
+      el('p', { class: 'dlg-body' }, 'Que voulez-vous envoyer ? La fenêtre suivante dit qui la recevra.'),
+      list, note, el('div', { class: 'modal-actions' }, cancel, go)));
   const back = document.activeElement, close = () => { box.remove(); back?.focus?.(); };
   cancel.addEventListener('click', close);
   box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
   go.addEventListener('click', () => {
-    const f = data.find(x => x.id === Number(pick.value));
+    const v = list.querySelector('input:checked')?.value;
     close();
-    openRemindDialog({ kind: 'formulaire', id: f.id, players: srRemindPlayers(), label: `« ${f.titre} » – ${srTeamName()}` });
+    if (v === 'rpe') return srTeamRemind();
+    if (v === 'sore') return srSoreRemind();
+    const f = forms.find(x => `f${x.id}` === v);
+    if (f) openRemindDialog({ kind: 'formulaire', id: f.id, players: srRemindPlayers(), label: `« ${f.titre} » – ${team}` });
   });
   document.body.append(box);
-  pick.focus();
+  (list.querySelector('input:checked') || cancel).focus();
 }

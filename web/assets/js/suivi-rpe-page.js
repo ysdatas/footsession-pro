@@ -62,9 +62,7 @@ const srTeams = () => { const all = window.CLUB_TEAMS || [], mine = accountTeams
   SR.view = { joueurs: 'grid', reponses: 'resp', courbatures: 'sore', historique: 'hist' }[url.searchParams.get('vue')] || 'dash';
   if (SR.scope === 'match' && SR.view === 'sore') SR.view = 'dash';   // les courbatures suivent les jours de séance
   document.getElementById('srBody').addEventListener('click', srClick);
-  document.getElementById('btnSrRemind').addEventListener('click', srTeamRemind);
-  document.getElementById('btnSrSore').addEventListener('click', srSoreRemind);   // suivi-rpe-remind.js (lmfc_v79.sql)
-  document.getElementById('btnSrForm').addEventListener('click', srFormRemind);
+  document.getElementById('btnSrNotify').addEventListener('click', srNotify);   // suivi-rpe-remind.js : RPE, courbatures, questionnaires
   document.getElementById('srBar').addEventListener('click', (e) => {
     const n = e.target.closest('[data-sr-n]'), v = e.target.closest('[data-sr-view]'), sc = e.target.closest('[data-sr-scope]');
     if (sc && sc.dataset.srScope !== SR.scope) {
@@ -263,7 +261,7 @@ function srCell(s, p) {
 }
 
 function renderSr() {
-  srTeamBtn(); srOtherBtns();
+  srTeamBtn();
   const team = (window.CLUB_TEAMS || []).find(t => t.id === SR.team), body = document.getElementById('srBody');
   if (SR.view === 'hist') { renderSrHist(body); return; }   // suivi-rpe-hist.js : ses propres données
   if (!SR.sessions.length) {

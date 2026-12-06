@@ -917,6 +917,14 @@ th.sorted.asc .sort-ind { transform: rotate(180deg); }
 .remind-list label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .remind-others p, .remind-past p { margin: 0 0 4px; font-size: var(--fs-sm); color: var(--text-secondary); }
 .remind-past { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+/* « Notification » du Suivi RPE (suivi-rpe-remind.js) : un choix par ligne, avec sa précision. */
+.remind-list .sr-notify-opt { align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.sr-notify-opt:has(input:checked) { border-color: var(--gold-border); background: rgba(var(--gold-rgb), .08); }
+.sr-notify-opt input { margin-top: 3px; accent-color: var(--gold); }
+.sr-notify-opt span { display: grid; gap: 2px; }
+.sr-notify-opt small { color: var(--text-secondary); font-size: var(--fs-sm); }
+.sr-notify-opt.is-off { opacity: .55; cursor: default; }
+.sr-notify-note { margin: 0 0 10px; font-size: var(--fs-sm); }
 .mt-remind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: var(--fs-sm); color: var(--text-secondary); }
 
 /* Curseur de niveaux (level-slider.js) : formulaires, RPE, courbatures. Rail coloré, valeur au-dessus. */
