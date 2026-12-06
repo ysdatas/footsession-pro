@@ -31,7 +31,7 @@ html[data-pf="self"] #pfPanel-analyse { display: none; }
 /* ---------- Puces (filtres des espaces, codage) ---------- */
 .an-chip {
   display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 3px 10px; border: 1px solid var(--border);
-  border-radius: 999px; background: transparent; color: var(--text-primary); font-size: var(--fs-sm); cursor: pointer; transition: var(--transition);
+  border-radius: var(--radius-md); background: transparent; color: var(--text-primary); font-size: var(--fs-sm); cursor: pointer; transition: var(--transition);
 }
 .an-chip:hover { background: var(--bg-hover); }
 .an-chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }

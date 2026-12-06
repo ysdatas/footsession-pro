@@ -436,7 +436,7 @@
 .export-sub{display:block;font-size:var(--fs-xs);color:#cfd4db;font-weight:600;margin-bottom:6px;}
 .export-presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
 .chip{
-  padding:5px 12px;border-radius:999px;font-size:var(--fs-sm);font-weight:600;cursor:pointer;
+  padding:5px 12px;border-radius:var(--radius-md);font-size:var(--fs-sm);font-weight:600;cursor:pointer;
   border:1px solid rgba(255,255,255,.14);background:transparent;color:#cfd4db;
 }
 .chip:hover{border-color:rgba(var(--gold-rgb), .6);}
@@ -584,13 +584,13 @@ body.app .perf-main { margin: 0 0 0 var(--sidebar-w); max-width: var(--page-max)
 /* Ce que voit le joueur : interrupteur sous le titre de chaque bloc
    (staff). Un bloc masqué reste lisible pour le staff, en retrait. */
 .vis-toggle{display:inline-flex;align-items:center;gap:8px;margin:8px 0 0;font-size:var(--fs-xs);font-weight:600;color:var(--text-secondary);cursor:pointer;text-transform:none;letter-spacing:0;}
-.vis-toggle input[type="checkbox"]{appearance:none;-webkit-appearance:none;position:relative;width:30px;height:18px;flex:0 0 30px;margin:0;border-radius:9px;
+.vis-toggle input[type="checkbox"]{appearance:none;-webkit-appearance:none;position:relative;width:30px;height:18px;flex:0 0 30px;margin:0;border-radius:var(--radius-md);
   background:rgba(255,255,255,.16);cursor:pointer;transition:background var(--dur-micro, .15s) ease;}
-.vis-toggle input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform var(--dur-micro, .15s) ease;}
+.vis-toggle input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:3px;background:#fff;transition:transform var(--dur-micro, .15s) ease;}
 .vis-toggle input:checked{background:var(--gold);}
 .vis-toggle input:checked::after{transform:translateX(12px);}
 @media (pointer:coarse){   /* au doigt : plus grand, comme les autres cases */
-  .vis-toggle input[type="checkbox"]{width:42px;height:24px;flex-basis:42px;border-radius:var(--radius-lg);}
+  .vis-toggle input[type="checkbox"]{width:42px;height:24px;flex-basis:42px;border-radius:var(--radius-md);}
   .vis-toggle input::after{width:20px;height:20px;}
   .vis-toggle input:checked::after{transform:translateX(18px);}
 }
@@ -599,7 +599,7 @@ body.app .perf-main { margin: 0 0 0 var(--sidebar-w); max-width: var(--page-max)
 .card.is-masked{border-style:dashed;}
 /* Détail : une pastille par test ou par mesure ; barrée = masquée au joueur. */
 .vis-items{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
-.vis-chip{min-height:30px;padding:4px 11px;border-radius:999px;border:1px solid var(--border);background:transparent;
+.vis-chip{min-height:30px;padding:4px 11px;border-radius:var(--radius-md);border:1px solid var(--border);background:transparent;
   color:var(--text-muted,#9da4ae);font:600 var(--fs-xs)/1.2 var(--font-main);cursor:pointer;
   text-decoration:line-through;text-decoration-color:rgba(255,255,255,.35);}
 .vis-chip[aria-pressed="true"]{border-color:#4a4a4a;background:#2E2E2E;color:var(--text-primary);text-decoration:none;}

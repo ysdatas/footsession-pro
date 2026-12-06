@@ -19,7 +19,7 @@
 /* ---------- Tags ---------- */
 .lib-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
 .lib-tag {
-  display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px; border-radius: var(--radius-md);
   background: rgba(var(--gold-rgb), .12); color: var(--gold-light); font-size: var(--fs-xs); font-weight: 500; line-height: 1.5;
   border: 1px solid transparent;
 }

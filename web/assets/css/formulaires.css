@@ -51,7 +51,7 @@
 .cf-card.is-une_fois { --cf-c:var(--text-muted); }
 .cf-card.is-off { opacity:.62; }
 .cf-card-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.cf-moment { padding:3px 9px; border-radius:999px; background:color-mix(in srgb,var(--cf-c) 16%,transparent); color:var(--cf-c); font-size:var(--fs-xs); font-weight:700; }
+.cf-moment { padding:3px 9px; border-radius:var(--radius-md); background:color-mix(in srgb,var(--cf-c) 16%,transparent); color:var(--cf-c); font-size:var(--fs-xs); font-weight:700; }
 .cf-card.is-une_fois .cf-moment { color:var(--text-secondary); }
 .cf-card-title { margin:0; font-size:var(--fs-md); font-weight:600; overflow-wrap:anywhere; }
 .cf-card-when { margin:-6px 0 0; color:var(--text-secondary); font-size:var(--fs-sm); }
@@ -63,7 +63,7 @@
 .cf-card-qs .cf-card-more { color:var(--text-muted); font-size:var(--fs-xs); }
 .cf-card-qs .cf-card-more::before { content:''; }
 .cf-card-teams { display:flex; flex-wrap:wrap; gap:4px; margin:0; }
-.cf-card-teams span { padding:2px 8px; border:1px solid var(--border); border-radius:999px; color:var(--text-secondary); font-size:var(--fs-xs); }
+.cf-card-teams span { padding:2px 8px; border:1px solid var(--border); border-radius:var(--radius-md); color:var(--text-secondary); font-size:var(--fs-xs); }
 .cf-card-teams .is-none { border-style:dashed; color:var(--text-muted); }
 .cf-card-actions { margin-top:auto; }
 .cf-state { display:inline-flex; align-items:center; gap:6px; color:var(--text-muted); font-size:var(--fs-xs); white-space:nowrap; }

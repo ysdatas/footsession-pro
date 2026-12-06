@@ -37,7 +37,7 @@
 .xi-src{color:#cfd4db;overflow-wrap:anywhere;}
 .xi-num{font-variant-numeric:tabular-nums;white-space:nowrap;}
 
-.xi-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:var(--fs-xs);font-weight:600;white-space:nowrap;}
+.xi-badge{display:inline-block;padding:2px 8px;border-radius:var(--radius-md);font-size:var(--fs-xs);font-weight:600;white-space:nowrap;}
 .xi-update{background:rgba(95,206,141,.14);color:#7fd8a4;}
 .xi-same{background:rgba(255,255,255,.06);color:var(--text-secondary,#9da4ae);}
 .xi-warn{background:rgba(226,180,92,.15);color:#e7c98c;}

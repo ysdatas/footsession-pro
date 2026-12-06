@@ -95,7 +95,7 @@
 .member-group > summary::-webkit-details-marker { display: none; }
 .member-group > summary::after { content: '▾'; margin-left: auto; color: var(--text-secondary); transition: transform var(--dur-micro) ease; }
 .member-group:not([open]) > summary::after { transform: rotate(-90deg); }
-.member-group > summary span { padding: 1px 9px; border-radius: 999px; background: rgba(var(--gold-rgb), .15); color: var(--gold); font-size: var(--fs-sm); }
+.member-group > summary span { padding: 1px 9px; border-radius: var(--radius-md); background: rgba(var(--gold-rgb), .15); color: var(--gold); font-size: var(--fs-sm); }
 .member-group.is-warn > summary span { background: rgba(var(--red-rgb), .16); color: #FF6B7D; }
 .member-group .member-row { padding: 10px 14px; }
 .member-hint { margin: 0; padding: 10px 14px 0; font-size: var(--fs-sm); color: var(--text-secondary); }

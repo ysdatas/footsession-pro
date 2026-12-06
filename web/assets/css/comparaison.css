@@ -112,7 +112,7 @@
 .obj-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .obj-chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .obj-chip {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px; border-radius: var(--radius-md);
   border: 1px solid var(--border); background: var(--bg-surface); color: var(--text-secondary);
   font-size: var(--fs-sm); font-weight: 600;
 }

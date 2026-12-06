@@ -62,7 +62,7 @@ function mhCatOf(s) {
   return age ? `u${age[1]}` : lvl ? `${lvl[1][0]}${lvl[2]}` : '';
 }
 const mhWords = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(w => w && !MH_STOP.has(w));
-const MH_COMP = /journ[ée]e|tour|poule|phase|plateau|senior|\bu\d{2}\b|r[ée]gional|national|district|coupe|championnat|crit[ée]rium|amica|f[ée]minin|futsal|ligue|\b[ldnr]\d\b/i;   // = FFF_COMP (fff-import.js)
+const MH_COMP = /journ[ée]e|tour|poule|phase|plateau|senior|\bu\d{2}\b|r[ée]gional|national|district|coupe|championnat|challenge|tournoi|troph[ée]e|crit[ée]rium|amica|f[ée]minin|futsal|ligue|\b[ldnr]\d\b/i;   // = FFF_COMP (fff-import.js)
 /* La catégorie écrite dans le nom (« Régional 1 U15 ») fait partie de la clé : « Régional 1 U15 » et
    « Régional 1 U18 » sont deux compétitions. Une catégorie après le tiret (« … - U19 - U18 ») n'y entre
    pas : ce sont les catégories admises, pas la compétition. */
@@ -110,7 +110,7 @@ function mhDuplicates(list, opts) {
 }
 
 /* ---------- Rendu ---------- */
-const mhVal = (v, d = 0) => (v === null || v === undefined ? '—' : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('fr-FR'));
+const mhVal = (v, d = 0) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }));   // d décimales, toujours (colonnes alignées)
 const scoreHtml = (m) => {
   const r = resultOf(m);
   return r ? `<span class="mt-res mt-${r}" title="${RESULTATS[r]}">${m.score_pour} – ${m.score_contre}</span>` : '<span class="mt-res">—</span>';
@@ -121,24 +121,35 @@ const noteHtml = (k) => {
 };
 const mhCards = (r) => `${r.cartons_jaunes ? `<span class="mh-card is-y" title="Carton jaune" aria-label="${r.cartons_jaunes} carton${r.cartons_jaunes > 1 ? 's' : ''} jaune${r.cartons_jaunes > 1 ? 's' : ''}">${r.cartons_jaunes > 1 ? '×2' : ''}</span>` : ''}${r.carton_rouge ? '<span class="mh-card is-r" title="Carton rouge" aria-label="Carton rouge"></span>' : ''}`;
 
+/* Colonnes : clé, en-tête, titre, décimales. G+A et Buts/90 sont calculés ici (mhDerived), pas dans matchSquad. */
 const MH_COLS = [['played', 'MJ', 'Matchs joués'], ['tit', 'Tit.', 'Titularisations'], ['min', 'Min.', 'Minutes jouées'], ['perMatch', 'Min/m', 'Minutes par match joué'],
-  ['buts', 'Buts', 'Buts'], ['passes', 'Passes', 'Passes décisives'], ['jaunes', 'J', 'Cartons jaunes'], ['rouges', 'R', 'Cartons rouges'], ['conv', 'Conv.', 'Feuilles de match']];
+  ['buts', 'Buts', 'Buts'], ['passes', 'Passes', 'Passes décisives'], ['ga', 'G+A', 'Buts + passes décisives'], ['g90', 'Buts/90', 'Buts par 90 minutes jouées', 2],
+  ['jaunes', 'J', 'Cartons jaunes'], ['rouges', 'R', 'Cartons rouges'], ['conv', 'Conv.', 'Feuilles de match'], ['notes', '+ / = / −', 'Appréciation du staff : + / = / −']];
+/* G+A : connu dès qu'un des deux l'est ; Buts/90 : seulement avec des minutes saisies. */
+const mhDerived = (s) => ({ ...s, ga: s.buts == null && s.passes == null ? null : (s.buts ?? 0) + (s.passes ?? 0),
+  g90: s.buts == null || !s.min ? null : (s.buts * 90) / s.min });
 
-/* Tableau de l'effectif : players = fiches à afficher (celles sans match comprises), sort = clé de tri. */
-function mhSquadHtml(players, stats, sort = 'played') {
+/* Tableau de l'effectif : players = fiches à afficher (celles sans match comprises), sort = clé de tri,
+   hidden = colonnes masquées (choix gardé sur l'appareil : matchs-page.js). Le nom ouvre la fiche du joueur. */
+function mhSquadHtml(players, stats, sort = 'played', hidden = new Set()) {
   const byId = new Map(stats.map(s => [s.player_id, s]));
-  const list = players.map(p => ({ p, s: byId.get(p.id) || { conv: 0, played: 0, tit: 0, min: null, perMatch: null, buts: null, passes: null, jaunes: null, rouges: null, notes: [0, 0, 0] } }))
+  const cols = MH_COLS.filter(([k]) => !hidden.has(k));
+  const list = players.map(p => ({ p, s: mhDerived(byId.get(p.id) || { conv: 0, played: 0, tit: 0, min: null, perMatch: null, buts: null, passes: null, jaunes: null, rouges: null, notes: [0, 0, 0] }) }))
     .sort((a, b) => (sort === 'name' ? playerFullName(a.p).localeCompare(playerFullName(b.p), 'fr')
+      : sort === 'notes' ? b.s.notes[0] - a.s.notes[0] || a.s.notes[2] - b.s.notes[2]
       : (b.s[sort] ?? -1) - (a.s[sort] ?? -1) || b.s.played - a.s.played || (b.s.min ?? 0) - (a.s.min ?? 0)));
-  const th = (k, l, title) => `<th scope="col"${k === 'name' ? '' : ' class="num"'} aria-sort="${sort === k ? 'descending' : 'none'}"><button type="button" data-mh-sort="${k}" title="Trier : ${title}">${l}</button></th>`;
-  return `<div class="mh-wrap"><table class="table mh-table">
-    <thead><tr>${th('name', 'Joueur', 'nom')}${MH_COLS.map(([k, l, t]) => th(k, l, t)).join('')}<th scope="col" class="num" title="Appréciation du staff : + / = / −">+ / = / −</th></tr></thead>
+  const th = (k, l, title) => `<th scope="col"${k === 'name' ? '' : ' class="num"'} aria-sort="${sort === k ? 'descending' : 'none'}"><button type="button" data-mh-sort="${k}" title="Trier : ${escapeHtml(title)}">${escapeHtml(l)}</button></th>`;
+  const cell = (s, [k, , , d]) => (k === 'notes' ? `<td class="num mh-notes">${s.notes.some(Boolean) ? s.notes.join(' / ') : '—'}</td>` : `<td class="num">${mhVal(s[k], d)}</td>`);
+  return `<div class="mh-tools"><details class="mh-cols"><summary class="btn btn-sm">Colonnes${hidden.size ? ` (${cols.length} sur ${MH_COLS.length})` : ''}</summary>
+    <div class="mh-cols-menu" role="group" aria-label="Colonnes affichées">${MH_COLS.map(([k, l, t]) =>
+      `<label><input type="checkbox" data-mh-col="${k}"${hidden.has(k) ? '' : ' checked'}> <b>${escapeHtml(l)}</b> ${l === t ? '' : escapeHtml(t)}</label>`).join('')}</div></details></div>
+  <div class="mh-wrap"><table class="table mh-table">
+    <thead><tr>${th('name', 'Joueur', 'nom')}${cols.map(([k, l, t]) => th(k, l, t)).join('')}</tr></thead>
     <tbody>${list.map(({ p, s }) => `<tr class="${s.conv ? '' : 'is-off'}">
-      <th scope="row"><button type="button" class="mh-name" data-mh-player="${p.id}">${escapeHtml(playerFullName(p))}${p.poste ? `<small>${escapeHtml(p.poste)}</small>` : ''}</button></th>
-      ${MH_COLS.map(([k]) => `<td class="num">${mhVal(s[k])}</td>`).join('')}
-      <td class="num mh-notes">${s.notes.some(Boolean) ? s.notes.join(' / ') : '—'}</td></tr>`).join('')}</tbody>
+      <th scope="row"><a class="mh-name" href="${playerHref(p.id, 'matchs')}">${escapeHtml(playerFullName(p))}${p.poste ? `<small>${escapeHtml(p.poste)}</small>` : ''}</a></th>
+      ${cols.map(c => cell(s, c)).join('')}</tr>`).join('')}</tbody>
   </table></div>
-  <p class="mh-legend">MJ : matchs joués (titulaire ou entré en jeu) – Conv. : feuilles de match – — : jamais saisi. Cliquez sur un joueur pour son historique.</p>`;
+  <p class="mh-legend">MJ : matchs joués (titulaire ou entré en jeu) – G+A : buts + passes décisives – Buts/90 : buts par 90 minutes jouées – Conv. : feuilles de match – — : jamais saisi. Le nom ouvre la fiche du joueur (onglet Matchs : son historique).</p>`;
 }
 
 /* Historique d'un joueur : rows = ses lignes avec leur match (rows[i].matches), du plus récent au plus ancien.

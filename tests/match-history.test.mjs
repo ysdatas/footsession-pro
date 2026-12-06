@@ -42,6 +42,9 @@ const comps = run(`mhCompetitions(${JSON.stringify([
 assert.deepEqual(comps.map(c => [c.key, c.label, c.n]), [['coupe gambardella', 'Coupe Gambardella Crédit Agricole', 3], ['regional 1 u18', 'Régional 1 U18', 2],
   ['coupe france', 'Coupe de France', 1], ['regional 1 u15', 'Régional 1 U15', 1], ['', 'Compétition non renseignée', 2]],
   'regroupement des compétitions ; U18 Régional 1 et U15 Régional 1 restent distinctes');
+// Saisie à la main : « Challenge Espoirs », un tournoi, un trophée sont des compétitions (06/12).
+assert.deepEqual(run(`['Challenge Espoirs', 'CHALLENGE', 'Tournoi de Pâques U15', 'Trophée des Pays de la Loire'].map(mhCompKey)`),
+  ['challenge espoirs', 'challenge', 'tournoi paques u15', 'trophee pays'], 'challenge, tournoi, trophée reconnus');
 assert.deepEqual(run(`['Régional 1 U15 - U15 - U14', 'U 17 National', 'N2', 'National 2 - Poule B', 'Régional 1', 'Espoirs', 'Coupe de France'].map(mhCatOf)`),
   ['u15', 'u17', 'n2', 'n2', 'r1', '', ''], 'catégorie : l’âge d’abord, sinon le niveau');
 

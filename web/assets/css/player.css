@@ -56,7 +56,7 @@
 /* Profil /10 */
 .score-bars { display: grid; gap: 11px; }
 .score-bar { display: grid; grid-template-columns: 90px 1fr 38px; align-items: center; gap: 10px; font-size: var(--fs-md); }
-.score-bar .track { height: 8px; background: var(--bg-surface); border-radius: 999px; overflow: hidden; }
+.score-bar .track { height: 8px; background: var(--bg-surface); border-radius: 2px; overflow: hidden; }
 .score-bar .fill { display: block; height: 100%; background: var(--gold); }
 .score-bar strong { text-align: right; }
 

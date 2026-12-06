@@ -44,7 +44,7 @@ const fffWords = (s) => fffNorm(String(s ?? '').replace(/\./g, '')).replace(/\bF
    « LE MANS F.C.S. », « LE MANS VILLARET AS » non (d'autres clubs). */
 const fffIsClub = (name, club) => { const c = fffWords(club), n = fffWords(name); return c.length > 0 && c.every((w, i) => n[i] === w); };
 /* Ligne de compétition (et pas un nom d'équipe ni une adresse). */
-const FFF_COMP = /journ[ée]e|tour|poule|phase|plateau|senior|\bu\d{2}\b|r[ée]gional|national|district|coupe|championnat|crit[ée]rium|amica|f[ée]minin|futsal|ligue|\b[ldnr]\d\b/i;
+const FFF_COMP = /journ[ée]e|tour|poule|phase|plateau|senior|\bu\d{2}\b|r[ée]gional|national|district|coupe|championnat|challenge|tournoi|troph[ée]e|crit[ée]rium|amica|f[ée]minin|futsal|ligue|\b[ldnr]\d\b/i;
 
 /* Rencontres du texte collé. Après la date : [stade], compétition, domicile,
    puis le score (deux nombres), l'heure (« 18:00 ») ou « - », puis

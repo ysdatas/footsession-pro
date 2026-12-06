@@ -9,16 +9,17 @@
        toute la feuille » : ceux ajoutés depuis la reçoivent aussi ;
      - « Importer un XML Sportscode » : la fenêtre de l'Analyse (analyse-import-ui.js),
        chaque ligne du XML reliée à un joueur, ses séquences sur sa ligne de vidéo ;
-       une fois importé, « Reprendre l'import » rouvre ce XML (gardé, lmfc_v79.sql) pour
-       ajouter d'autres actions ou modifier celles déjà créées ;
-     - « Ouvrir l'analyse du match » : analyse-match?id= (toute l'équipe, filtre joueur).
+       une fois importé, « Modifier l'import XML » rouvre ce XML (gardé, lmfc_v79.sql) pour
+       ajouter d'autres actions ou modifier celles déjà créées ; un import d'avant lmfc_v79.sql
+       (séquences là, XML pas gardé) demande le fichier une dernière fois, puis il est gardé.
+     La page analyse-match?id= existe toujours, sans lien d'ici (06/12 : pas utile pour l'instant).
    Staff vidéo seulement (admin, coach, analyste) ; la base décide joueur par
    joueur (RLS de player_videos) : un refus est compté, le reste passe.
    Dépend de matchs-page.js (editing, myProfile, clubPlayers, playerOf, playerName),
    supabase-client.js (uploadVideoFile), video-status.js (fileThumb), app.js.
    ============================================================ */
 
-const MV = { match: null, videos: [], saved: new Map(), busy: false };
+const MV = { match: null, videos: [], saved: new Map(), withSeqs: new Set(), busy: false };
 const mvCan = () => ['admin', 'coach', 'analyste'].includes(myProfile?.role);
 const mvExt = (name) => (/\.([a-z0-9]{1,8})$/i.exec(name)?.[1] || 'mp4').toLowerCase();
 const mvSheet = () => [...(editing?.rows?.keys() || [])];
@@ -52,6 +53,12 @@ async function mvLoad() {
   if (id !== MV.match?.id) return;
   if (kept.error && !['42P01', 'PGRST205'].includes(kept.error.code)) console.warn('Imports XML gardés illisibles', kept.error.message);
   MV.saved = new Map((kept.data || []).map(k => [k.storage_path, k.file_name]));
+  // Vidéos qui ont déjà des séquences (import d'avant lmfc_v79.sql : XML pas gardé) : « Modifier l'import XML » aussi.
+  const ids = (data || []).map(v => v.id), seqs = ids.length ? await sb.from('video_sequences').select('video_id').in('video_id', ids).limit(5000) : { data: [] };
+  if (id !== MV.match?.id) return;
+  if (seqs.error) console.warn('Séquences des vidéos du match illisibles', seqs.error.message);
+  const pathOf = new Map((data || []).map(v => [v.id, v.storage_path]));
+  MV.withSeqs = new Set((seqs.data || []).map(x => pathOf.get(x.video_id)));
   mvDraw();
 }
 
@@ -62,12 +69,14 @@ function mvDraw() {
     return `<article class="mv-item">
       <div class="mv-what"><b>${escapeHtml(rows[0].titre)}</b><small>${rows.length} joueur${rows.length > 1 ? 's' : ''} la voi${rows.length > 1 ? 'ent' : 't'}</small></div>
       <div class="mv-acts">${MV.saved.has(rows[0].storage_path)
-        ? `<button type="button" class="btn btn-sm btn-primary" data-mv-resume="${i}" title="Ajouter d’autres actions ou modifier celles déjà importées">Reprendre l’import (${escapeHtml(MV.saved.get(rows[0].storage_path) || 'XML')})</button>
+        ? `<button type="button" class="btn btn-sm btn-primary" data-mv-resume="${i}" title="${escapeHtml(`${MV.saved.get(rows[0].storage_path) || 'XML'} : ajouter d’autres actions ou modifier celles déjà importées`)}">Modifier l’import XML</button>
            <button type="button" class="btn btn-sm" data-mv-xml="${i}">Importer un autre XML</button>`
+        : MV.withSeqs.has(rows[0].storage_path)
+        ? `<button type="button" class="btn btn-sm btn-primary" data-mv-xml="${i}" data-mv-edit title="Rechoisissez le fichier XML une fois : il est gardé ensuite">Modifier l’import XML</button>`
         : `<button type="button" class="btn btn-sm btn-primary" data-mv-xml="${i}">Importer un XML Sportscode</button>`}
         ${missing ? `<button type="button" class="btn btn-sm" data-mv-give="${i}">La donner aussi à ${missing} joueur${missing > 1 ? 's' : ''} (feuille et accès au match)</button>` : ''}</div>
     </article>`;
-  }).join('') + `<a class="btn btn-sm mv-open" href="analyse-match?id=${MV.match.id}">Ouvrir l’analyse du match</a>`
+  }).join('')
     : '<p class="text-muted mv-empty">Aucune vidéo pour ce match. Envoyez-la une fois : chaque joueur de la feuille la reçoit.</p>';
 }
 
@@ -116,14 +125,14 @@ document.getElementById('mvBox')?.addEventListener('click', async (e) => {
   const xml = e.target.closest('[data-mv-xml]'), give = e.target.closest('[data-mv-give]'), resume = e.target.closest('[data-mv-resume]');
   if (MV.busy || (!xml && !give && !resume)) return;
   const b = xml || give || resume, rows = MV.videos[Number(b.dataset.mvXml ?? b.dataset.mvGive ?? b.dataset.mvResume)];
-  if (resume) return scResume({ video: rows[0], clips: () => [], dur: () => 0, done: () => mvLoad() });   // analyse-import-ui.js
+  if (resume) return scResume({ video: rows[0], clips: () => [], dur: () => 0, done: () => mvLoad(), edit: true });   // analyse-import-ui.js
   if (give) {
     give.disabled = true;
     const missing = mvTargets().filter(pid => !rows.some(r => r.player_id === pid)), refused = await mvGive(rows[0], missing);
     toast(refused ? `${missing.length - refused} de plus ; ${refused} refusé${refused > 1 ? 's' : ''}.` : `${missing.length} joueur${missing.length > 1 ? 's la reçoivent' : ' la reçoit'} aussi.`, refused ? 'info' : 'success');
     return mvLoad();
   }
-  scOpen({ video: rows[0], clips: () => [], dur: () => 0, done: () => mvLoad() });   // analyse-import-ui.js
+  scOpen({ video: rows[0], clips: () => [], dur: () => 0, done: () => mvLoad(), edit: xml.hasAttribute('data-mv-edit') });   // analyse-import-ui.js
 });
 document.getElementById('mvFile')?.addEventListener('change', (e) => {
   const file = e.target.files?.[0];

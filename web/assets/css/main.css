@@ -54,7 +54,7 @@
   --hero-bg:       var(--liseret) top / 100% 1px no-repeat, var(--bg-surface);
 
   --text-primary:  #F5F5F5;
-  --text-secondary:#959595;   /* 5,2:1 sur les badges (#242424) */
+  --text-secondary:#AEAEB3;   /* 7:1 sur les badges (#242424) ; avant #959595 : trop de gris sur gris (06/12) */
   --text-muted:    #858585;   /* 4,6:1 sur les cartes (#1C1C1C) ; avant #4A4A4A, 1,9:1 */
 
   --border:        #2a2a2d;
@@ -355,7 +355,7 @@ input[type="file"]::file-selector-button:hover { background: var(--bg-hover); }
   display: inline-block;
   padding: 4px 8px;
   font-size: var(--fs-xs); font-weight: 600;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: var(--bg-hover);
   color: var(--text-secondary);
 }
@@ -364,7 +364,7 @@ input[type="file"]::file-selector-button:hover { background: var(--bg-hover); }
 
 .pill {
   display:inline-flex; align-items:center; gap:6px;
-  padding: 4px 10px; border-radius: 999px;
+  padding: 4px 10px; border-radius: var(--radius-md);
   border: 1px solid var(--border); font-size: var(--fs-sm);
 }
 
@@ -561,7 +561,7 @@ body.lb-open, body:has(.modal-backdrop.open) { overflow: hidden; }
 .prog-thumb > span { font-size: var(--fs-sm); color: var(--text-muted); }
 .prog-done {
   position: absolute; top: 8px; left: 8px; font-size: var(--fs-xs); font-weight: 600;
-  background: rgba(76,175,80,.9); color: #fff; padding: 3px 8px; border-radius: 999px;
+  background: rgba(76,175,80,.9); color: #fff; padding: 3px 8px; border-radius: var(--radius-md);
 }
 .prog-card.is-done { border-color: rgba(76,175,80,.4); }
 .prog-body { display: grid; gap: 3px; padding: 10px 12px 12px; }
@@ -604,7 +604,7 @@ body.lb-open, body:has(.modal-backdrop.open) { overflow: hidden; }
 .note-card-head > .obj-status { order: 2; }
 /* Statut d'un objectif : pastille (joueur) ou liste déroulante (staff). */
 .obj-status {
-  display: inline-flex; align-items: center; flex: 0 0 auto; border-radius: 999px; border: 1px solid;
+  display: inline-flex; align-items: center; flex: 0 0 auto; border-radius: var(--radius-md); border: 1px solid;
   padding: 4px 10px; font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; letter-spacing: .02em;
 }
 select.obj-status { width: auto; min-height: 32px; padding: 4px 26px 4px 10px; cursor: pointer; }
@@ -818,11 +818,11 @@ select.obj-status { width: auto; min-height: 32px; padding: 4px 26px 4px 10px; c
 .point-exos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .point-exo {
   display: inline-flex; align-items: center; gap: 8px; min-height: 32px; max-width: 100%; padding: 6px 16px 6px 6px;
-  border: 1px solid var(--border); border-radius: 999px; background: var(--bg-surface); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-surface); color: var(--text-primary);
   font: 500 var(--fs-sm)/1.2 var(--font-main); cursor: pointer; text-align: left;
 }
 .point-exo:hover { border-color: var(--gold-border); }
-.point-exo-n { flex: 0 0 auto; padding: 6px 10px; border-radius: 999px; background: rgba(var(--gold-rgb), .14); color: var(--gold); font-weight: 600; font-size: var(--fs-xs); }
+.point-exo-n { flex: 0 0 auto; padding: 6px 10px; border-radius: var(--radius-md); background: rgba(var(--gold-rgb), .14); color: var(--gold); font-weight: 600; font-size: var(--fs-xs); }
 .point-exo-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .point-exo.is-done .point-exo-n { background: rgba(76, 175, 80, .16); color: var(--success); }
 .point-exo-done { color: var(--success); font-weight: 600; }
@@ -832,7 +832,7 @@ select.obj-status { width: auto; min-height: 32px; padding: 4px 26px 4px 10px; c
 /* Fenêtre d'un point : vidéo et exercices liés */
 .note-video-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .note-video-row select { flex: 1 1 220px; min-width: 0; }
-#noteVideoBar { height: 4px; margin-top: 8px; border-radius: 999px; background: var(--bg-surface); overflow: hidden; }
+#noteVideoBar { height: 4px; margin-top: 8px; border-radius: 2px; background: var(--bg-surface); overflow: hidden; }
 #noteVideoBar > span { display: block; height: 100%; background: var(--gold); transition: width .2s linear; }
 .note-exos-pick { display: grid; gap: 6px; max-height: 240px; overflow-y: auto; }
 .nep-item {
@@ -934,7 +934,7 @@ th.sorted.asc .sort-ind { transform: rotate(180deg); }
 /* Zone de glissement (level-slider.js) : le vrai curseur, invisible, reste dessous pour le clavier. */
 .ls-zone { position:relative; height:48px; touch-action:pan-y; cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
 .ls-range { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; border:0; opacity:0; pointer-events:none; }
-.ls-rail { position:absolute; left:15px; right:15px; top:50%; height:10px; margin-top:-5px; border-radius:999px; background:var(--ls-track); }
+.ls-rail { position:absolute; left:15px; right:15px; top:50%; height:10px; margin-top:-5px; border-radius:2px; background:var(--ls-track); }
 .ls:not(.is-set) .ls-rail { opacity:.5; }
 .ls-rail i { position:absolute; top:50%; width:4px; height:4px; margin:-2px 0 0 -2px; border-radius:50%; background:rgba(255,255,255,.6); }
 .ls-thumb { position:absolute; top:50%; left:calc(15px + (100% - 30px) * var(--ls-pos, .5)); width:30px; height:30px; margin:-15px 0 0 -15px;

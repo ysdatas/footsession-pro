@@ -77,7 +77,7 @@
 .home-attn-card.is-todo:hover { background: rgba(var(--gold-rgb), .09); }
 .home-attn-card.is-todo .home-attn-head strong { color: var(--text-primary); font-size: var(--fs-md); font-weight: 600; }
 .home-attn-card.is-todo .home-attn-head .ic { color: var(--pt-c); }
-.home-attn-cta { align-self: flex-start; margin-top: auto; padding: 7px 18px; border-radius: 999px;
+.home-attn-cta { align-self: flex-start; margin-top: auto; padding: 7px 18px; border-radius: var(--radius-md);
   background: var(--gold); color: var(--on-gold); font-size: var(--fs-sm); font-weight: 600; }
 .home-attn-card.is-todo small { margin-bottom: 8px; }
 .home-attn-card.is-todo:hover .home-attn-cta { background: var(--gold-light); }

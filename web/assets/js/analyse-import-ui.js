@@ -151,7 +151,7 @@ async function scStart(list, fileName, saved) {
   SC.picks = Object.fromEntries(scTypes(SC.plan, Object.fromEntries(SC.plan.rows.map(r => [r.key, 1])))
     .map(([t]) => [t, map[scNorm(t)] || { action: scGuess(t), on: true }]));
   document.getElementById('scOff').value = '0';
-  document.getElementById('scUpdate').checked = false;
+  document.getElementById('scUpdate').checked = !!SC.ctx?.edit;   // « Modifier l'import XML » (match-video.js) : coché d'office
   scDraw();
   openModal('scImport');
 }

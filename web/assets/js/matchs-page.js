@@ -66,6 +66,12 @@ const playerOf = (id) => clubPlayers.find(p => p.id === id);
     openMatch(matches.find(m => m.id === Number(row.dataset.match)));
   });
   document.getElementById('panelPlayer').addEventListener('click', squadClick);
+  document.getElementById('panelPlayer').addEventListener('change', squadCols);
+  document.addEventListener('click', (e) => { const menu = document.querySelector('#squad .mh-cols[open]'); if (menu && !menu.contains(e.target)) menu.open = false; });
+  document.getElementById('panelPlayer').addEventListener('keydown', (e) => {
+    const menu = e.key === 'Escape' && e.target.closest('.mh-cols[open]');
+    if (menu) { menu.open = false; menu.querySelector('summary').focus(); }
+  });
   document.getElementById('mtComps').addEventListener('click', (e) => {
     const b = e.target.closest('[data-comp]');
     if (!b) return;
@@ -153,22 +159,31 @@ let mtByMonth = (() => { try { return localStorage.getItem('lmfc.mt.mois') === '
 const mtMonthName = (ym) => new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(new Date(`${ym}-01T12:00`)).replace(/^./, c => c.toUpperCase());
 const mtRecord = (list) => { const n = (r) => list.filter(m => resultOf(m) === r).length;
   return `${list.length} match${list.length > 1 ? 's' : ''} – ${n('v')} V – ${n('n')} N – ${n('d')} D`; };
+/* Ligne d'un match : la date (« 27/11 », puis « ven. 2026 », puis l'heure) ; sous l'adversaire, en texte simple,
+   le championnat (« N2 », le libellé complet au survol) | Domicile, Extérieur ou Terrain neutre. */
+function mtDate(m) {
+  const d = new Date(`${m.date_match}T12:00`);
+  return `<span class="mt-date"><b>${escapeHtml(fmtDateFr(m.date_match).slice(0, 5))}</b><small>${escapeHtml(new Intl.DateTimeFormat('fr-FR', { weekday: 'short' }).format(d))} ${d.getFullYear()}</small>${m.heure ? `<small>${escapeHtml(m.heure.slice(0, 5))}</small>` : ''}</span>`;
+}
+function mtMeta(m, comp) {
+  const full = String(comp || '').trim(), head = mhTitle(full.split(/\s[-–]\s/)[0].trim());
+  const parts = [head && `<span${full !== head ? ` title="${escapeHtml(full)}"` : ''}>${escapeHtml(head)}</span>`, LIEUX[m.lieu] && `<span>${escapeHtml(LIEUX[m.lieu])}</span>`].filter(Boolean);
+  return parts.join('<span class="mt-sep" aria-hidden="true"></span>');
+}
 function renderMatches() {
   renderComps();
   renderMatchBulk();
   const shown = shownMatches(), n = (r) => shown.filter(m => resultOf(m) === r).length;
-  const team = currentTeam();
-  document.getElementById('matchSub').textContent = [`${shown.length} match${shown.length > 1 ? 's' : ''}`,
-    shown.length ? `${n('v')} V – ${n('n')} N – ${n('d')} D` : '', team?.nom].filter(Boolean).join(' – ');
+  document.getElementById('matchSub').textContent = `${shown.length} match${shown.length > 1 ? 's' : ''}`;
   const dupNote = comp === 'dup' ? '<p class="mt-dup-help">Même date, même adversaire : ouvrez celui à garder (de préférence l’import FFF), puis « Réunir dans ce match ». Tant qu’ils sont deux, un joueur présent dans les deux compte deux matchs.</p>' : '';
   const row = (m) => {
     const twin = dups.get(m.id);
     const players = (m.match_players?.[0]?.count || 0) + (m.hors_plateforme?.length || 0);
-    const sub = [m.heure?.slice(0, 5), m.competition, LIEUX[m.lieu], !currentTeamId() && teamName(m.team_id)].filter(Boolean).map(escapeHtml).join(' – ');
+    const sub = mtMeta(m, m.competition);
     const on = pick.ids.has(m.id);
     return `<button type="button" class="mt-row${pick.on ? ` is-selectable${on ? ' is-picked' : ''}` : ''}" data-match="${m.id}"${pick.on ? ` role="checkbox" aria-checked="${on}"` : ''}>
-      ${pick.on ? selCheckHtml(on) : ''}<span class="mt-date">${fmtDateFr(m.date_match)}</span>
-      <span class="mt-main"><strong>${escapeHtml(m.adversaire)}${twin ? ` <span class="mt-dup" title="${escapeHtml(`Même date et même adversaire : ${twin.map(t => `${t.adversaire}${teamName(t.team_id) ? ` (${teamName(t.team_id)})` : ''}`).join(', ')}`)}">Doublon ?</span>` : ''}</strong>${sub ? `<small>${sub}</small>` : ''}</span>
+      ${pick.on ? selCheckHtml(on) : ''}${mtDate(m)}
+      <span class="mt-main"><strong>${escapeHtml(m.adversaire)}${twin ? ` <span class="mt-dup" title="${escapeHtml(`Même date et même adversaire : ${twin.map(t => `${t.adversaire}${teamName(t.team_id) ? ` (${teamName(t.team_id)})` : ''}`).join(', ')}`)}">Doublon ?</span>` : ''}</strong>${sub ? `<small class="mt-meta">${sub}</small>` : ''}</span>
       <span class="mt-count">${players ? `${players} joueur${players > 1 ? 's' : ''}` : ''}</span>
       ${scoreHtml(m)}
     </button>`;
@@ -176,7 +191,8 @@ function renderMatches() {
   // Par mois (choix gardé sur l'appareil) : un titre par mois, avec son bilan, du plus récent au plus ancien.
   const months = [];
   if (mtByMonth) shown.forEach(m => { const k = String(m.date_match).slice(0, 7); if (months.at(-1)?.k !== k) months.push({ k, list: [] }); months.at(-1).list.push(m); });
-  const bar = `<div class="mt-listbar"><div class="segmented" role="group" aria-label="Affichage des matchs">
+  const played = n('v') + n('n') + n('d');
+  const bar = `<div class="mt-listbar">${played ? `<span class="mt-record" title="Victoires, nuls, défaites (matchs avec un score)">${n('v')} V – ${n('n')} N – ${n('d')} D</span>` : ''}<div class="segmented" role="group" aria-label="Affichage des matchs">
     <button type="button" data-mt-group="list" aria-pressed="${!mtByMonth}">Liste</button>
     <button type="button" data-mt-group="month" aria-pressed="${mtByMonth}">Par mois</button></div></div>`;
   document.getElementById('matchList').innerHTML = shown.length
@@ -594,7 +610,9 @@ async function deleteMatch() {
 
 /* ---------- Par joueur : historique et totaux ---------- */
 /* ---------- Effectif : chiffres de chaque joueur sur les matchs de l'équipe, puis son historique ---------- */
-const SQUAD = { rows: [], sort: 'played', seq: 0 };
+const SQUAD = { rows: [], sort: 'played', seq: 0,
+  // Colonnes masquées (case « Colonnes » du tableau), gardées sur l'appareil.
+  hidden: new Set((() => { try { return JSON.parse(localStorage.getItem('lmfc.mh.cols') || '[]'); } catch { return []; } })()) };
 async function renderSquad() {
   const box = document.getElementById('squad'), seq = ++SQUAD.seq, ids = shownMatches().map(m => m.id);   // la compétition choisie
   box.innerHTML = '<p class="text-muted">Chargement…</p>';
@@ -610,7 +628,7 @@ function drawSquad() {
   const seen = new Set(SQUAD.rows.map(r => r.player_id));
   // L'effectif de l'équipe, et les joueurs d'autres équipes alignés sur ses matchs.
   const players = clubPlayers.filter(p => playerInTeam(p, currentTeamId()) || seen.has(p.id));
-  swapKeepView(document.getElementById('squad'), players.length ? mhSquadHtml(players, matchSquad(SQUAD.rows), SQUAD.sort) : '<div class="empty">Aucun joueur dans cette équipe.</div>');
+  swapKeepView(document.getElementById('squad'), players.length ? mhSquadHtml(players, matchSquad(SQUAD.rows), SQUAD.sort, SQUAD.hidden) : '<div class="empty">Aucun joueur dans cette équipe.</div>');
 }
 async function showPlayerHistory(pid) {
   const box = document.getElementById('playerHistory');
@@ -624,6 +642,17 @@ async function showPlayerHistory(pid) {
     box.innerHTML = `<div class="mh-head"><button type="button" class="btn btn-sm" data-mh-back><span class="arr arr-l" aria-hidden="true"></span>Effectif</button>
       <h2 class="as-h3">${escapeHtml(playerName(playerOf(pid)))}</h2>${playerLink(pid, 'Fiche du joueur →', '', 'matchs')}</div>${mhHistoryHtml(rows)}`;
   } catch (e) { console.error('Historique du joueur illisible', e); box.innerHTML = `<p class="text-danger">${escapeHtml(e.message)}</p>`; }
+}
+/* Une colonne cochée ou décochée : le tableau se redessine, le menu reste ouvert sur la même case. */
+function squadCols(e) {
+  const box = e.target.closest('[data-mh-col]');
+  if (!box) return;
+  const k = box.dataset.mhCol;
+  if (box.checked) SQUAD.hidden.delete(k); else SQUAD.hidden.add(k);
+  try { localStorage.setItem('lmfc.mh.cols', JSON.stringify([...SQUAD.hidden])); } catch { /* sans stockage : pour cette visite */ }
+  drawSquad();
+  const menu = document.querySelector('#squad .mh-cols');
+  if (menu) { menu.open = true; menu.querySelector(`[data-mh-col="${k}"]`)?.focus(); }
 }
 async function squadClick(e) {
   const sort = e.target.closest('[data-mh-sort]'), who = e.target.closest('[data-mh-player]'), match = e.target.closest('[data-open-match]');

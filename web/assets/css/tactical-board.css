@@ -247,7 +247,7 @@
 .tb-screenhint {
   position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%); z-index: 8;
   background: var(--gold); color: var(--on-gold); font: 600 var(--fs-sm)/1 var(--font-main);
-  padding: 8px 13px; border-radius: 999px; pointer-events: none; box-shadow: var(--elev-float);
+  padding: 8px 13px; border-radius: var(--radius-md); pointer-events: none; box-shadow: var(--elev-float);
 }
 .tb-screenhint.hidden, .tb-cropchip.hidden { display: none; }
 .tb-cropchip { position: absolute; bottom: 80px; right: 12px; z-index: 8; color: var(--text-primary); }
@@ -298,10 +298,10 @@
 .tb-stage.presenting .tb-presentbar {
   display: flex; align-items: center; gap: 8px;
   background: rgba(20, 20, 20, .85); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, .14); border-radius: var(--radius-md); padding: 6px 8px;
 }
 .tb-presentbar button {
-  height: 36px; min-width: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14);
+  height: 36px; min-width: 40px; padding: 0 14px; border-radius: var(--radius-md); border: 1px solid rgba(255, 255, 255, .14);
   background: rgba(255, 255, 255, .06); color: var(--text-primary); font: 600 var(--fs-sm)/1 var(--font-main); cursor: pointer;
 }
 .tb-presentbar .tb-presexit { background: #2A1414; border-color: rgba(244, 67, 54, .4); color: #ff8a80; }

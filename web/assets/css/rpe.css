@@ -42,7 +42,7 @@
 .srpe-list { display: grid; gap: 4px; margin-bottom: 12px; }
 .srpe-row { display: grid; grid-template-columns: minmax(110px, 1.2fr) minmax(80px, 2fr) 26px minmax(90px, 1fr) auto; align-items: center; gap: 10px; min-height: 32px; }
 .srpe-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.srpe-bar { height: 10px; border-radius: 999px; background: var(--bg-hover); overflow: hidden; }
+.srpe-bar { height: 10px; border-radius: 2px; background: var(--bg-hover); overflow: hidden; }
 .srpe-bar span { display: block; width: var(--w); height: 100%; border-radius: inherit; background: var(--rpe); }
 .srpe-v { font-family: var(--font-num); font-weight: 500; text-align: right; }
 .srpe-l { font-size: var(--fs-xs); color: var(--text-secondary); }
@@ -56,7 +56,7 @@
 }
 
 /* Saisie du staff : marquée, partout */
-.rpe-staff { display: inline-block; padding: 0 6px; border-radius: 999px; background: var(--bg-hover); color: var(--text-secondary); font-size: 11px; font-weight: 500; vertical-align: 1px; }
+.rpe-staff { display: inline-block; padding: 0 6px; border-radius: var(--radius-md); background: var(--bg-hover); color: var(--text-secondary); font-size: 11px; font-weight: 500; vertical-align: 1px; }
 
 /* Suivi RPE (suivi-rpe.html) : joueurs × séances ; la grille défile seule sur téléphone */
 .sr-body { min-height: 320px; display: flow-root; transition: opacity 120ms ease; }
@@ -156,7 +156,7 @@
 .sore-zone { display: grid; gap: 6px; padding: 10px; border-left: 3px solid var(--zone); border-radius: var(--radius-sm); background: var(--zone-bg); }
 .sore-zone-t { font-size: var(--fs-xs); font-weight: 500; color: var(--zone); }
 .sore-zone-list { display: flex; flex-wrap: wrap; gap: 6px; }
-.sore-m { min-height: 32px; padding: 6px 12px; border: 1px solid var(--zone); border-radius: 999px; background: transparent;
+.sore-m { min-height: 32px; padding: 6px 12px; border: 1px solid var(--zone); border-radius: var(--radius-md); background: transparent;
   color: var(--text-primary); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .sore-m[aria-pressed="true"] { background: var(--zone); color: #0A0A0A; }
 .sore-chip { display: inline-block; margin: 0 2px 2px 0; padding: 1px 6px; border-radius: 6px; font-size: var(--fs-xs); font-weight: 600;
@@ -255,7 +255,7 @@
 
 /* Réponses (suivi-rpe-resp.js) : filtre par statut et tri par colonne. */
 .sr-resp-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-.sr-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px;
+.sr-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--border); border-radius: var(--radius-md);
   background: var(--bg-surface); color: var(--text-secondary); font: 500 var(--fs-xs)/1 var(--font-main); cursor: pointer; }
 .sr-chip b { color: var(--text-primary); font-family: var(--font-num); }
 .sr-chip[aria-pressed="true"] { border-color: var(--gold); background: rgba(var(--gold-rgb), .14); color: var(--text-primary); }
