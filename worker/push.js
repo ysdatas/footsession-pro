@@ -8,7 +8,9 @@
      POST /api/push/rpe  { kind, id, players } → relance RPE (lmfc_v50.sql) : la
                                 base choisit les destinataires, le Worker livre
      POST /api/push/remind { kind, id, players } → relance d'avis (id : le match)
-                                ou de vidéos (id : null), lmfc_v59.sql, même circuit
+                                ou de vidéos (id : null), lmfc_v59.sql, même circuit ;
+                                courbatures du jour (id : null) ou formulaire (id : le
+                                formulaire), lmfc_v79.sql
    L'envoi libre est réservé à l'administrateur du club. Celui du
    calendrier ne prend rien de la page : la base (lmfc_v30.sql) a préparé
    les messages et les destinataires de SES changements. Joueurs et appareils
@@ -113,7 +115,8 @@ async function queued(request, env, route) {
 /* Relances : la base (rpe_remind_take, remind_take) choisit les joueurs, trace et prépare les
    messages ; le Worker livre et lui rend le nombre d'appareils atteints (rpe_remind_done). */
 const RPE_REMIND = { fn: 'rpe_remind_take', kinds: ['seance', 'match'], idOk: (kind, id) => Number.isSafeInteger(id) };
-const OTHER_REMIND = { fn: 'remind_take', kinds: ['avis', 'video'], idOk: (kind, id) => (kind === 'video' ? id === null : Number.isSafeInteger(id)) };
+const OTHER_REMIND = { fn: 'remind_take', kinds: ['avis', 'video', 'courbatures', 'formulaire'],
+  idOk: (kind, id) => (['video', 'courbatures'].includes(kind) ? id === null : Number.isSafeInteger(id)) };
 async function remind(request, env, { fn, kinds, idOk }) {
   const token = tokenOf(request);
   if (!token) return fail(401, 'Connexion requise.');

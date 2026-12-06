@@ -54,13 +54,28 @@ let navDepth = 0;           // niveaux ouverts dans cette page (pour le bouton r
 
   history.replaceState({ vp: 1, ...view }, '', location.href);
   // Joueurs, vidéos et séquences partent ensemble (avant : les joueurs d'abord).
-  await loadVideos(byPlayerTeam(sb.from('players').select('id, nom, prenom, club_id, auth_user_id').order('nom')));
+  await loadVideos(byPlayerTeam(sb.from('players').select(VP_PLAYER_COLS).order('nom')));
   // Retour arrière : la vue affichée est relue (app.js).
-  onRestore(() => (view.player ? pvLoad() : loadVideos(byPlayerTeam(sb.from('players').select('id, nom, prenom, club_id, auth_user_id').order('nom')))));
+  onRestore(() => (view.player ? pvLoad() : loadVideos(byPlayerTeam(sb.from('players').select(VP_PLAYER_COLS).order('nom')))));
 })();
 
 const fullName = playerFullName;   // app.js
+const VP_PLAYER_COLS = 'id, nom, prenom, club_id, auth_user_id, photo_path';
 const initials = (p) => `${(p?.prenom || '')[0] || ''}${(p?.nom || '')[0] || ''}`.toUpperCase() || '?';
+/* Photo du joueur (player-photos, lien signé gardé 23 h : app.js), sinon ses initiales.
+   Les liens arrivent après la liste : la case garde sa taille, rien ne bouge. */
+const vpPhotos = new Map();
+const vpAvatarInner = (p) => (vpPhotos.get(p?.photo_path)
+  ? `<img src="${escapeHtml(vpPhotos.get(p.photo_path))}" alt="" loading="lazy" draggable="false">` : escapeHtml(initials(p)));
+async function vpLoadPhotos() {
+  const want = playersCache.map(p => p.photo_path).filter(x => x && !vpPhotos.has(x));
+  if (!want.length) return;
+  (await signedUrls('player-photos', want)).forEach((url, path) => vpPhotos.set(path, url));
+  document.querySelectorAll('.vp-player[data-player] .vp-avatar').forEach(a => {
+    const p = playersCache.find(x => x.id === Number(a.closest('[data-player]').dataset.player));
+    if (p && vpPhotos.has(p.photo_path) && !a.querySelector('img')) a.innerHTML = vpAvatarInner(p);
+  });
+}
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 const shortDate = (d) => new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
 
@@ -86,12 +101,13 @@ async function loadVideos(playersQuery = null) {
     videosCache = (vRes.data || []).filter(v => ids.has(v.player_id));
     seqsCache = (sRes.data || []).filter(s => ids.has(s.player_id));
     render();
+    vpLoadPhotos().catch(e => console.warn('Photos des joueurs indisponibles', e));
   } catch (e) {
     console.error('Vidéos illisibles', e);
     box.innerHTML = `<p class="text-danger">${escapeHtml(e.message)} <button class="btn btn-sm" type="button" data-retry>Réessayer</button></p>`;
     box.querySelector('[data-retry]').addEventListener('click', () => {
       box.innerHTML = '<div class="empty">Chargement…</div>';
-      loadVideos(byPlayerTeam(sb.from('players').select('id, nom, prenom, club_id, auth_user_id').order('nom')));
+      loadVideos(byPlayerTeam(sb.from('players').select(VP_PLAYER_COLS).order('nom')));
     });
   }
 }
@@ -201,7 +217,7 @@ function render() {
       </div>
       <div class="vp-players">${shown.length ? shown.map(x => `
         <button type="button" class="vp-player" data-player="${x.pl.id}">
-          <span class="vp-avatar" aria-hidden="true">${escapeHtml(initials(x.pl))}</span>
+          <span class="vp-avatar" aria-hidden="true">${vpAvatarInner(x.pl)}</span>
           <span class="vp-player-main">
             <span class="vp-player-name"><strong>${escapeHtml(fullName(x.pl))}</strong>${x.fresh ? `<span class="vp-new" title="${escapeHtml(plural(x.fresh, 'nouvelle séquence', 'nouvelles séquences'))} pas encore consultée${x.fresh > 1 ? 's' : ''}">Nouveau<span class="sr-only"> : ${escapeHtml(plural(x.fresh, 'séquence', 'séquences'))}</span></span>` : ''}</span>
             <span>${x.vids || x.seqs ? `${plural(x.vids, 'vidéo', 'vidéos')} | ${plural(x.seqs, 'séquence', 'séquences')}` : 'Aucune vidéo'}</span>

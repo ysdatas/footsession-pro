@@ -14,6 +14,11 @@
      - « Visibles par les joueurs » : chacun voit le match et SES séquences, pas
        celles des autres (RLS de video_sequences : son joueur seulement) ; sinon
        elles restent réservées au staff (staff_only).
+     - le XML est gardé avec ses liens (sportscode_imports, lmfc_v79.sql) : « Reprendre
+       l'import » rouvre la fenêtre sans rechoisir le fichier, pour ajouter d'autres
+       actions (déjà là : laissées) ou modifier celles déjà créées (« Modifier aussi… » :
+       nouveau codage, même découpage, même titre) ; les séquences créées sont
+       numérotées (« Passe 1 », « Passe 2 »…, scNumber).
    Écriture : player_videos (insert), save_sequence_code une séquence à la fois,
    puis staff_only = false ; tout passe par la RLS (staff vidéo, joueur modifiable).
    Ouverte depuis la timeline d'Analyse (scPick, ⌘Z retire l'import quand il ne
@@ -21,7 +26,7 @@
    ============================================================ */
 
 const SC_MAX = 20 * 1024 * 1024;   // un export XML de match pèse quelques centaines de Ko
-const SC = { plan: null, assign: {}, picks: {}, players: null, busy: false, done: false, file: '', ctx: null };
+const SC = { plan: null, assign: {}, picks: {}, players: null, busy: false, done: false, file: '', ctx: null, list: [], vids: new Map(), have: new Map() };
 const scPlural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 const scMapLoad = () => { try { return JSON.parse(localStorage.getItem('lmfc.sc.map')) || {}; } catch { return {}; } };
 function scMapSave() {
@@ -43,6 +48,8 @@ function scEnsure() {
       <h3 class="as-h4 sc-sec">Actions</h3><div class="sc-groups" id="scTypes"></div>
       <label class="sc-check" for="scVisible"><input type="checkbox" id="scVisible" checked> Visibles par les joueurs
         <small>chacun voit le match et ses séquences, jamais celles des autres</small></label>
+      <label class="sc-check" for="scUpdate"><input type="checkbox" id="scUpdate"> Modifier aussi les séquences déjà importées
+        <small>elles prennent l’action et les libellés choisis ci-dessus ; leur découpage et leur titre ne changent pas</small></label>
       <label class="sc-off" for="scOff">Décalage <input type="number" id="scOff" step="0.1" value="0"> s
         <small>si la vidéo envoyée ne commence pas au même moment que celle de Sportscode</small></label>
       <p class="sc-status" id="scStatus" role="status" aria-live="polite"></p>
@@ -59,6 +66,7 @@ function scEnsure() {
     if (who || on || act) scDraw();
   });
   box.addEventListener('input', (e) => { if (e.target.id === 'scOff') scCount(); });
+  document.getElementById('scUpdate').addEventListener('change', scCount);
   document.getElementById('scGo').addEventListener('click', scCreate);
 }
 
@@ -82,27 +90,68 @@ function scPick() {
     } });
 }
 
+/* Reprendre l'import gardé de cette vidéo (sportscode_imports, lmfc_v79.sql) : pas de fichier à rechoisir. */
+async function scResume(ctx) {
+  SC.ctx = ctx;
+  scEnsure();
+  const { data, error } = await sb.from('sportscode_imports').select('file_name, instances, assign')
+    .eq('storage_path', ctx.video.storage_path).maybeSingle();
+  if (error || !data) {
+    if (error) console.error('Import Sportscode gardé illisible', error);
+    return toast(error ? error.message : 'Aucun import gardé pour cette vidéo : choisissez le fichier XML.', 'error');
+  }
+  await scStart(data.instances, data.file_name, data.assign);
+}
+
 async function scFileChosen(e) {
   const file = e.target.files?.[0];
   if (!file) return;
   if (file.size > SC_MAX) return toast('Fichier trop lourd pour un export XML de Sportscode (20 Mo au plus).', 'error');
+  let list;
+  try { list = scRead(await file.text()); } catch (err) {
+    console.error('Import Sportscode : lecture impossible', err);
+    return toast(err.message, 'error');
+  }
+  await scStart(list, file.name, null);
+}
+
+/* Les lignes de vidéo du même fichier (joueurs qui l'ont) et leurs séquences déjà là : Map pid → video_id, pid → clips. */
+async function scLoadHave(v) {
+  const { data: rows, error } = await sb.from('player_videos').select('id, player_id').eq('storage_path', v.storage_path);
+  if (error) throw error;
+  const vids = new Map([[v.player_id, v.id], ...(rows || []).map(r => [r.player_id, r.id])]), have = new Map();
+  const { data: clips, error: e2 } = await sb.from('video_sequences').select('id, video_id, player_id, start_sec, end_sec, label').in('video_id', [...vids.values()]);
+  if (e2) throw e2;
+  (clips || []).forEach(c => have.set(c.player_id, [...(have.get(c.player_id) || []), c]));
+  return { vids, have };
+}
+
+/* Fenêtre ouverte sur une liste d'actions (fichier choisi ou import gardé) ; saved : liens déjà faits à la main. */
+async function scStart(list, fileName, saved) {
   try {
     if (!SC.players) {   // les joueurs que ce compte voit (RLS) : on ne relie qu'à eux
-      const { data, error } = await sb.from('players').select('id, nom, prenom, team_id').order('nom');
+      const { data, error } = await sb.from('players').select('id, nom, prenom, team_id, other_team_ids').order('nom');
       if (error) throw error;
       SC.players = data || [];
     }
-    SC.plan = scPlan(scRead(await file.text()), SC.players);
+    Object.assign(SC, await scLoadHave(scVideo()));
+    // À égalité de prénom : les joueurs qui ont la vidéo (le match), puis ceux de l'équipe du joueur de la vidéo.
+    const owner = SC.players.find(p => p.id === scVideo().player_id), team = owner?.team_id;
+    const prefer = [(p) => SC.vids.has(p.id), (p) => team != null && (p.team_id === team || (p.other_team_ids || []).includes(team))];
+    SC.plan = scPlan(list, SC.players, prefer);
   } catch (err) {
     console.error('Import Sportscode : lecture impossible', err);
     return toast(err.message, 'error');
   }
-  Object.assign(SC, { file: file.name, done: false });
-  SC.assign = Object.fromEntries(SC.plan.rows.map(r => [r.key, r.player_id ?? '']));
+  Object.assign(SC, { file: fileName, done: false, list });
+  const known = new Set(SC.players.map(p => String(p.id)));
+  SC.assign = Object.fromEntries(SC.plan.rows.map(r => [r.key,
+    saved && r.key in saved && (saved[r.key] === '' || known.has(String(saved[r.key]))) ? saved[r.key] : r.player_id ?? '']));
   const map = scMapLoad();
   SC.picks = Object.fromEntries(scTypes(SC.plan, Object.fromEntries(SC.plan.rows.map(r => [r.key, 1])))
     .map(([t]) => [t, map[scNorm(t)] || { action: scGuess(t), on: true }]));
   document.getElementById('scOff').value = '0';
+  document.getElementById('scUpdate').checked = false;
   scDraw();
   openModal('scImport');
 }
@@ -136,14 +185,22 @@ function scByPlayer() {
   SC.plan.rows.forEach(r => { const pid = Number(SC.assign[r.key]); if (pid) by.set(pid, [...(by.get(pid) || []), ...r.items]); });
   return by;
 }
+/* Séquences déjà là pour ce joueur : celles lues à l'ouverture, et celles de la timeline ouverte (Analyse). */
+const scClipsOf = (pid) => [...(pid === scVideo().player_id ? SC.ctx.clips() : []), ...(SC.have.get(pid) || [])];
+const scUpdating = () => document.getElementById('scUpdate').checked;
 function scCount() {
-  const v = scVideo(), by = scByPlayer();
-  let n = 0;
-  by.forEach((items, pid) => { n += scDrafts(items, SC.picks, pid === v.player_id ? SC.ctx.clips() : [], { off: scOff(), dur: scDur() }).out.length; });
+  const by = scByPlayer();
+  let n = 0, same = 0, u = 0;
+  by.forEach((items, pid) => {
+    const r = scDrafts(items, SC.picks, scClipsOf(pid), { off: scOff(), dur: scDur() });
+    n += r.out.length; same += r.skipped; u += r.upd.length;
+  });
+  if (!scUpdating()) u = 0;
   const go = document.getElementById('scGo');
-  go.textContent = n ? `Créer ${scPlural(n, 'séquence')}${by.size > 1 ? ` pour ${by.size} joueurs` : ''}` : 'Rien à créer';
-  go.disabled = !n || SC.busy;
-  document.getElementById('scStatus').textContent = '';
+  go.textContent = n || u ? [n && `Créer ${scPlural(n, 'séquence')}`, u && `${n ? 'modifier' : 'Modifier'} ${u}`].filter(Boolean).join(', ')
+    + (by.size > 1 ? ` pour ${by.size} joueurs` : '') : 'Rien à créer';
+  go.disabled = !(n || u) || SC.busy;
+  document.getElementById('scStatus').textContent = same ? `${scPlural(same, 'action déjà importée', 'actions déjà importées')} : ${scUpdating() ? 'modifiées' : 'laissées telles quelles'}.` : '';
 }
 
 /* La même vidéo pour chaque joueur choisi : la sienne si elle existe déjà (même fichier), sinon une ligne créée. Rend Map pid → video_id. */
@@ -167,18 +224,30 @@ async function scCreate() {
   if (SC.busy) return;
   const v = scVideo(), by = scByPlayer(), go = document.getElementById('scGo'), status = document.getElementById('scStatus');
   const visible = document.getElementById('scVisible').checked, made = [], errors = [];
+  let changed = 0;
   SC.busy = true;
   go.disabled = true;
   scMapSave();
   try {
     const vids = await scVideos(v, [...by.keys()], errors);
-    const { data: have, error } = await sb.from('video_sequences').select('video_id, start_sec, end_sec').in('video_id', [...vids.values()]);
+    const { data: have, error } = await sb.from('video_sequences').select('id, video_id, start_sec, end_sec, label').in('video_id', [...vids.values()]);
     if (error) throw error;
-    const jobs = [...by].filter(([pid]) => vids.has(pid)).flatMap(([pid, items]) =>
-      scDrafts(items, SC.picks, (have || []).filter(c => c.video_id === vids.get(pid)), { off: scOff(), dur: scDur() }).out.map(x => ({ ...x, pid, vid: vids.get(pid) })));
+    const plans = [...by].filter(([pid]) => vids.has(pid)).map(([pid, items]) => {
+      const clips = (have || []).filter(c => c.video_id === vids.get(pid));
+      const r = scDrafts(items, SC.picks, clips, { off: scOff(), dur: scDur() });
+      return { pid, vid: vids.get(pid), out: scNumber(r.out, clips.map(c => c.label)), upd: scUpdating() ? r.upd : [] };
+    });
+    const jobs = plans.flatMap(p => p.out.map(x => ({ ...x, pid: p.pid, vid: p.vid })));
+    const edits = plans.flatMap(p => p.upd.map(x => ({ ...x, pid: p.pid, vid: p.vid })));
     for (const [i, j] of jobs.entries()) {
       go.textContent = `Création… ${i + 1} / ${jobs.length}`;
       try { made.push({ id: Number(await anSaveCode({ video_id: j.vid, label: j.label }, j.draft)), code: anCodePayload(j.draft), pid: j.pid }); }
+      catch (err) { errors.push(`${scName(j.pid)} : ${err.message}`); }
+    }
+    // Modifier : nouveau codage ; découpage et titre gardés (save_sequence_code ne change pas le titre d'une séquence).
+    for (const [i, j] of edits.entries()) {
+      go.textContent = `Modification… ${i + 1} / ${edits.length}`;
+      try { await anSaveCode({ id: j.id, video_id: j.vid, label: null }, j.draft); changed++; }
       catch (err) { errors.push(`${scName(j.pid)} : ${err.message}`); }
     }
     // Visibles : chacun les siennes (la RLS ne montre à un joueur que les séquences de son joueur).
@@ -192,7 +261,8 @@ async function scCreate() {
   } finally {
     SC.busy = false;
   }
-  if (made.length && made.every(x => x.pid === v.player_id)) anTlCreatedUndo(`import Sportscode (${made.length})`, made);
+  await scKeep(v);
+  if (made.length && !changed && made.every(x => x.pid === v.player_id)) anTlCreatedUndo(`import Sportscode (${made.length})`, made);
   if (errors.length) {
     console.warn('Import Sportscode : refus', errors);
     status.textContent = `${made.length} créée${made.length > 1 ? 's' : ''}. Refusé : ${errors.slice(0, 3).join(' ; ')}${errors.length > 3 ? ` (et ${errors.length - 3} autres)` : ''}`;
@@ -200,5 +270,15 @@ async function scCreate() {
     SC.done = true;   // le bouton ferme : rien n'est recréé
   } else closeModal('scImport');
   await SC.ctx.done(made);
-  if (made.length) toast(`${scPlural(made.length, 'séquence créée', 'séquences créées')} pour ${scPlural(new Set(made.map(x => x.pid)).size, 'joueur')}${visible ? ', visibles par chacun' : ''}.`, 'success');
+  if (made.length || changed) {
+    toast([made.length && `${scPlural(made.length, 'séquence créée', 'séquences créées')} pour ${scPlural(new Set(made.map(x => x.pid)).size, 'joueur')}${visible ? ', visibles par chacun' : ''}`,
+      changed && scPlural(changed, 'séquence modifiée', 'séquences modifiées')].filter(Boolean).join(' ; ') + '.', 'success');
+  }
+}
+
+/* Garde le XML et ses liens pour cette vidéo (sportscode_imports, lmfc_v79.sql) : « Reprendre l'import ». */
+async function scKeep(v) {
+  const { error } = await sb.from('sportscode_imports').upsert({ club_id: v.club_id, storage_path: v.storage_path, file_name: SC.file.slice(0, 200),
+    instances: SC.list, assign: SC.assign, updated_at: new Date().toISOString() }, { onConflict: 'club_id,storage_path' });
+  if (error && !['42P01', 'PGRST205'].includes(error.code)) console.warn('Import Sportscode non gardé : il faudra rechoisir le fichier', error.message);
 }

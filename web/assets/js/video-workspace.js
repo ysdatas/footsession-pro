@@ -52,12 +52,15 @@ const VW_ICON = {
   circle: '<circle cx="12" cy="12" r="8"/>', zone: '<rect x="4" y="6" width="16" height="12" rx="1"/>',
   spot: '<circle cx="12" cy="12" r="5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
   text: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', check: '<path d="M20 6 9 17l-5-5"/>',
+  download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
   trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
 };
 const vwIc = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${VW_ICON[k]}</svg>`;
 const vwDate = (d) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 /* Ce qu'un compte en consultation seule peut faire : regarder. */
 const VW_VIEW_ACTS = new Set(['toggle', 'stop', 'nav-prev', 'nav-next', 'rate', 'fullscreen', 'frame-back', 'frame-fwd', 'precise', 'to-source', 'sheet-close']);
+/* Liste des séquences sous la vidéo source : toucher une carte place la lecture à son début (rien ne s'ouvre) ;
+   « Ouvrir » l'ouvre ; « Télécharger » en fait un fichier MP4 (video-compile.js, avec son habillage). */
 
 /* nav : { index, total, label, onStep(±1) } quand la séquence fait partie d'une liste (« Mes vidéos »,
    « À traiter », vidéos d'un joueur) : Précédent et Suivant sont alors dans la barre, sous l'image,
@@ -73,7 +76,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   const staff = mode === 'staff';
   const tu = (toi, vous) => (staff ? vous : toi);   // le joueur est tutoyé, le staff vouvoyé
   const w = { seqs: [], cur: null, ui: 'view', sel: null, stopAt: null, holding: null, holdTimer: 0,
-    rate: 0, shownKey: null, precise: false, busy: false, save: '', fresh: null };
+    rate: 0, shownKey: null, precise: false, busy: false, save: '', fresh: null, at: null };
 
   root.innerHTML = `
     <div class="vw${staff ? ' is-staff' : ''}">
@@ -225,21 +228,29 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     }
     if (staff) { box.innerHTML = ''; return; }
     const st = seqStatus(s);
+    // Le joueur ajuste aussi les séquences envoyées par le staff (les siennes : RLS et guard_video_sequence).
     box.innerHTML = `<button class="btn" type="button" data-act="annotate">${vwIc('pen')}<span>Annoter</span></button>
+      <button class="btn" type="button" data-act="m-trim">${vwIc('scissors')}<span>Ajuster début et fin</span></button>
       ${['draft', 'modified'].includes(st)
         ? `<button class="btn btn-primary" type="button" data-act="send">${vwIc('send')}<span>${st === 'modified' ? 'Renvoyer au staff' : 'Envoyer au staff'}</span></button>`
         : `<span class="vw-sent-line">${vwIc('check')}<span>Envoyée le ${escapeHtml(vwDate(s.submitted_at))} | ${SEQ_STATUS[st].label}</span></span>`}`;
   }
   const clipCard = (s) => {
-    const r = range(s), n = (s.drawings || []).length;
-    return `<button type="button" class="vw-clip${s.id === w.cur ? ' is-current' : ''}" data-open="${s.id}">
-      ${thumbHtml(src, r.start, fmtDur(r.end - r.start), s.thumb)}
-      <span class="vw-clip-body">
-        <strong>${escapeHtml(s.label || 'Séquence')}</strong>
-        <span class="vw-clip-meta">${fmtT(r.start)} → ${fmtT(r.end)}${n ? ` | ${n} annotation${n > 1 ? 's' : ''}` : ''}</span>
-        ${statusPill(s, viewer)}
+    const r = range(s), n = (s.drawings || []).length, name = s.label || 'Séquence';
+    return `<div class="vw-clip${s.id === w.cur ? ' is-current' : ''}${s.id === w.at ? ' is-at' : ''}" data-clip="${s.id}">
+      <button type="button" class="vw-clip-main" data-seek="${s.id}" aria-label="${escapeHtml(`${name} : placer la lecture à ${fmtT(r.start)}`)}">
+        ${thumbHtml(src, r.start, fmtDur(r.end - r.start), s.thumb)}
+        <span class="vw-clip-body">
+          <strong>${escapeHtml(name)}</strong>
+          <span class="vw-clip-meta">${fmtT(r.start)} → ${fmtT(r.end)}${n ? ` | ${n} annotation${n > 1 ? 's' : ''}` : ''}</span>
+          ${statusPill(s, viewer)}
+        </span>
+      </button>
+      <span class="vw-clip-tools">
+        <button type="button" class="vw-ctl" data-open="${s.id}" aria-label="${escapeHtml(`Ouvrir la séquence ${name}`)}" title="Ouvrir la séquence">${vwIc('next')}</button>
+        ${readOnly ? '' : `<button type="button" class="vw-ctl" data-dl="${s.id}" aria-label="${escapeHtml(`Télécharger la séquence ${name}`)}" title="Télécharger">${vwIc('download')}</button>`}
       </span>
-    </button>`;
+    </div>`;
   };
   function renderSide() {
     const side = $w('[data-el="side"]'), s = cur();
@@ -601,6 +612,44 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     Object.assign(s, row); refreshMeta(); onChange?.();
   }
 
+  /* ---------- Télécharger une séquence ----------
+     Un fichier MP4 de la portion, avec son habillage (renderCompilation, video-compile.js) :
+     rapide quand le navigateur sait réencoder, sinon rejouée en direct (onglet ouvert). */
+  async function downloadSeq(s, btn = null) {
+    if (!s) return;
+    if (typeof renderCompilation !== 'function') return toast('Téléchargement indisponible sur cette page.', 'error');
+    if (w.dl) return toast('Un téléchargement est déjà en cours.');
+    w.dl = true;
+    if (btn) btn.disabled = true;
+    let cancelled = false;
+    const name = s.label || 'Séquence';
+    const status = el('p', { class: 'dlg-body', role: 'status', 'aria-live': 'polite' }, 'Préparation…');
+    const bar = el('progress', { max: '100', value: '0', 'aria-label': 'Progression' });
+    const stop = el('button', { type: 'button', class: 'btn' }, 'Annuler');
+    const canvas = el('canvas', { class: 'vc-hidden', 'aria-hidden': 'true' });
+    const box = el('div', { class: 'modal-backdrop open dlg' },
+      el('div', { class: 'modal dlg-box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'vwDlTitle' },
+        el('h2', { class: 'as-h3', id: 'vwDlTitle' }, `Télécharger « ${name} »`), status, bar, canvas, el('div', { class: 'modal-actions' }, stop)));
+    stop.addEventListener('click', () => { cancelled = true; });
+    document.body.append(box);
+    try {
+      const blob = await renderCompilation([{ seq: s, src }], { titles: false, ink: true, canvas,
+        onProgress: (p) => { bar.value = Math.round(p * 100); status.textContent = `Préparation… ${Math.round(p * 100)} %`; },
+        onStatus: (t) => { status.textContent = t; }, isCancelled: () => cancelled });
+      if (cancelled) return;
+      const a = el('a', { href: URL.createObjectURL(blob), download: `${name.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80)}.${/webm/.test(blob.type) ? 'webm' : 'mp4'}` });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      toast('Séquence téléchargée.', 'success');
+    } catch (e) {
+      if (!cancelled) { console.error('Séquence non téléchargée', e); toast(e.message, 'error'); }
+    } finally {
+      w.dl = false;
+      if (btn) btn.disabled = false;
+      box.remove();
+    }
+  }
+
   /* ---------- Feuilles (options, envoi) ---------- */
   const sheetEl = $w('[data-el="sheet"]');
   function showSheet(html) { sheetEl.innerHTML = html; sheetEl.classList.remove('hidden'); loadThumbs(sheetEl); }
@@ -614,6 +663,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
       <button type="button" data-act="m-trim">${vwIc('scissors')}Ajuster le début et la fin</button>
       <button type="button" data-act="m-precise">${vwIc('zoom')}${w.precise ? 'Masquer l’image par image' : 'Image par image'}</button>
       <button type="button" data-act="m-dup">${vwIc('copy')}Dupliquer la séquence</button>
+      <button type="button" data-act="m-dl">${vwIc('download')}Télécharger la séquence</button>
       ${canDelete(s) ? `<button type="button" class="is-danger" data-act="m-del">${vwIc('trash')}Supprimer la séquence</button>` : ''}
       <button type="button" class="vw-menu-close" data-act="sheet-close">Fermer</button>
     </div>`);
@@ -644,6 +694,19 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     if (e.target === sheetEl) return closeSheet();
     const open = e.target.closest('[data-open]');
     if (open) return go(Number(open.dataset.open), 'view');
+    const seek = e.target.closest('[data-seek]');
+    if (seek) {   // la lecture va au début de la séquence, dans la vidéo source ; rien ne s'ouvre
+      const s = w.seqs.find(x => x.id === Number(seek.dataset.seek)); if (!s) return;
+      endHold(); if (!vid.paused) vid.pause(); w.stopAt = null;
+      seekTo(Number(s.start_sec));
+      w.at = s.id;
+      root.querySelectorAll('.vw-clip.is-at').forEach(c => c.classList.remove('is-at'));
+      seek.closest('.vw-clip')?.classList.add('is-at');
+      $w('[data-el="stage"]').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
+    const dl = e.target.closest('[data-dl]');
+    if (dl && !readOnly) return downloadSeq(w.seqs.find(x => x.id === Number(dl.dataset.dl)), dl);
     const frameBtn = e.target.closest('[data-frame]');
     if (frameBtn) {
       const f = frames()[Number(frameBtn.dataset.frame)]; if (!f) return;
@@ -691,6 +754,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     if (act === 'm-rename') { closeSheet(); const i = $w('[data-el="label"]'); i?.focus(); return i?.select(); }
     if (act === 'm-trim') return go(w.cur, 'trim');
     if (act === 'm-precise') { closeSheet(); w.precise = !w.precise; return render(); }
+    if (act === 'm-dl' && s) { closeSheet(); return downloadSeq(s); }
     if (act === 'm-dup' && s) {
       closeSheet();
       const op = opDup(s);

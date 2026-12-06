@@ -9,7 +9,8 @@
      3. « Envoyer » : la base trace, le Worker livre par paquets de 12 et rend
         compte : notifié, ou non reçu (téléphone injoignable) ;
      4. les dernières relances : envoyée, reçue ou non, ouverte par le joueur.
-   openRemindDialog({ kind: 'rpe_match' | 'avis' | 'video', id, players: [{ id, name }], label })
+   openRemindDialog({ kind: 'rpe_match' | 'avis' | 'video' | 'courbatures' | 'formulaire', id, players: [{ id, name }], label })
+   Pas de délai entre deux relances (lmfc_v79.sql) : le staff relance quand il veut.
    Dépend de app.js (el, toast, escapeHtml) et de supabase-client.js (siteApi).
    ============================================================ */
 
@@ -17,6 +18,9 @@ const REMIND_KINDS = {
   rpe_match: { title: 'Relancer : RPE du match', rpc: 'rpe_remind_take', kind: 'match', route: 'push/rpe', journal: 'rpe' },
   avis: { title: 'Relancer : avis sur le match', rpc: 'remind_take', kind: 'avis', route: 'push/remind', journal: 'avis' },
   video: { title: 'Relancer : vidéos à regarder', rpc: 'remind_take', kind: 'video', route: 'push/remind', journal: 'video' },
+  // lmfc_v79.sql : courbatures du jour (sans identifiant) et un formulaire (id : le formulaire).
+  courbatures: { title: 'Notifier : courbatures du jour', rpc: 'remind_take', kind: 'courbatures', route: 'push/remind', journal: 'courbatures', since: 'lmfc_v79.sql' },
+  formulaire: { title: 'Notifier : questionnaire à remplir', rpc: 'remind_take', kind: 'formulaire', route: 'push/remind', journal: 'formulaire', by: 'form_id', since: 'lmfc_v79.sql' },
 };
 const REMIND_WHY = { non_suivi: 'pas dans vos joueurs', non_concerne: 'pas concerné', deja_repondu: 'a déjà répondu', a_jour: 'a tout regardé',
   sans_compte: 'pas de compte joueur', deja_relance: 'déjà relancé depuis moins de 12 h', sans_appareil: 'notifications non activées sur son téléphone' };
@@ -38,8 +42,11 @@ async function openRemindDialog({ kind, id = null, players, label = '' }) {
       preview.ready.push(...data.ready);
       preview.skipped.push(...data.skipped);
     }
-  })().catch(e => { preview.error = e; }), id ? journal.eq('match_id', id) : journal.in('player_id', ids)]);
-  if (preview.error) return toast(/remind_take|p_preview/.test(preview.error.message || '') ? updateNeeded('lmfc_v59.sql') : preview.error.message, 'error');
+  })().catch(e => { preview.error = e; }), id ? journal.eq(K.by || 'match_id', id) : journal.in('player_id', ids)]);
+  if (preview.error) {
+    const old = /remind_take|p_preview|Type inconnu/.test(preview.error.message || '');
+    return toast(old ? updateNeeded(K.since || 'lmfc_v59.sql') : preview.error.message, 'error');
+  }
 
   const byWhy = preview.skipped.reduce((m, s) => m.set(s.reason, [...(m.get(s.reason) || []), name.get(s.player_id) || `joueur ${s.player_id}`]), new Map());
   const list = el('div', { class: 'remind-list', role: 'group', 'aria-label': 'Joueurs relancés' });
@@ -85,7 +92,7 @@ async function openRemindDialog({ kind, id = null, players, label = '' }) {
     const ok = out.sent.filter(x => x.delivered > 0).length, lost = out.sent.length - ok, skip = out.skipped.length;
     if (out.sent.length || skip) {
       toast([`${ok} joueur${ok > 1 ? 's' : ''} notifié${ok > 1 ? 's' : ''}`, lost && `${lost} non reçu${lost > 1 ? 's' : ''} (téléphone injoignable)`,
-        skip && `${skip} non relancé${skip > 1 ? 's' : ''} (déjà à jour ou relancé entre-temps)`].filter(Boolean).join(' – '), ok ? 'success' : 'error');
+        skip && `${skip} non relancé${skip > 1 ? 's' : ''} (déjà à jour entre-temps)`].filter(Boolean).join(' – '), ok ? 'success' : 'error');
     }
     close();
   });

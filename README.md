@@ -372,6 +372,15 @@ staff les partage. Ce n'est plus « un coach ne voit que ses données ».
                                            (clubs.admin_principal) : remplacer ADRESSE@A.REMPLACER avant d'exécuter ;
                                            is_admin_principal() (témoin) ; après lmfc_v76.sql ; retour arrière :
                                            lmfc_v77_retour.sql
+96. supabase/lmfc_v78.sql                  correctif de v77 : retire la clé étrangère clubs.admin_principal →
+                                           profiles (deux relations profiles ↔ clubs : PGRST201 sur la lecture du
+                                           profil, plus aucune page ne s'ouvrait) ; club_profile_links() (témoin) ;
+                                           après lmfc_v77.sql ; retour arrière : lmfc_v78_retour.sql
+97. supabase/lmfc_v79.sql                  relances sans délai de 12 h ; relances « courbatures du jour » et
+                                           « formulaire » (rpe_reminders.form_id, Mes formulaires) ;
+                                           sportscode_imports : le XML d'une vidéo gardé pour reprendre l'import ;
+                                           remind_kinds() (témoin) ; après lmfc_v78.sql ; retour arrière :
+                                           lmfc_v79_retour.sql
 ```
 
 ### `lmfc_v24.sql` + `lmfc_v25.sql` — bibliothèque vidéo

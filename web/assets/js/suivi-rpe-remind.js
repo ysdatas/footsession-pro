@@ -4,17 +4,19 @@
    joueur peut encore répondre, il a un compte) et « Notifier toute
    l'équipe – RPE du jour » (la dernière journée encore ouverte de
    l'équipe affichée). La base choisit les destinataires, trace la
-   relance et refuse les doublons (12 h) ; le Worker (/api/push/rpe)
-   livre sur les téléphones et rend compte. La page n'envoie que des
-   identifiants. Sans lmfc_v50.sql : ni cloche ni bouton.
+   relance (sans délai depuis lmfc_v79.sql : on relance quand on veut) ;
+   le Worker (/api/push/rpe) livre sur les téléphones et rend compte. La
+   page n'envoie que des identifiants. Sans lmfc_v50.sql : ni cloche ni bouton.
+   « Courbatures du jour » et « Formulaire… » (lmfc_v79.sql) : la fenêtre de
+   relance commune (remind-ui.js), pour les joueurs de l'équipe affichée.
    SR.remind : Map « séance:joueur » → dernière relance { at, delivered }.
    Dépend de suivi-rpe-page.js (SR, srKey…), app.js, supabase-client.js (siteApi).
    ============================================================ */
 
 const SR_REMIND_ROLES = ['admin', 'coach', 'prepa', 'analyste'];
-const SR_REMIND_H = 12;   // = rpe_remind_take : pas de deuxième relance reçue avant 12 h
+const SR_REMIND_H = 12;   // relance « récente » : seulement signalée (cloche pleine), plus bloquante (lmfc_v79.sql)
 const SR_WHY = { non_suivi: 'pas dans vos joueurs', non_concerne: 'pas concerné', deja_repondu: 'a déjà répondu', sans_compte: 'pas de compte joueur',
-  deja_relance: `déjà relancé (moins de ${SR_REMIND_H} h)`, sans_appareil: 'notifications non activées sur son téléphone', injoignable: 'téléphone injoignable' };
+  deja_relance: 'déjà relancé (moins de 12 h)', sans_appareil: 'notifications non activées sur son téléphone', injoignable: 'téléphone injoignable' };
 const SR_BELL = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
 const srCanRemind = () => SR.remind != null && SR_REMIND_ROLES.includes(window.CURRENT_PROFILE?.role);
 const srTime = (iso) => new Date(iso).toLocaleString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -30,7 +32,7 @@ async function srRemindLoad() {
   return new Map(data.map(r => [srKey(r.match_id ? `m${r.match_id}` : r.session_id, r.player_id), { at: r.sent_at, delivered: r.delivered }]));
 }
 
-/* Relance récente qui bloque la suivante (comme la base) : reçue, ou livraison en cours. */
+/* Relance récente : reçue, ou livraison en cours. Elle ne bloque plus la suivante (lmfc_v79.sql). */
 const srRecent = (r) => r && r.delivered !== 0 && Date.now() - new Date(r.at) < SR_REMIND_H * 3600e3;
 /* Case relançable : en attente, saisie ouverte (heure comprise), compte lié. */
 const srRemindable = (c, s, p) => c === 'wait' && srCanRemind() && !!p.auth_user_id && rpeOpen(s.date_seance, s.heure);
@@ -41,9 +43,9 @@ function srBellHtml(c, j, i) {
   if (!srRemindable(c, s, p)) return '';
   const r = SR.remind.get(srKey(s.key, p.id)), sent = srRecent(r);
   const last = r ? ` (dernière relance : ${srTime(r.at)}${r.delivered === 0 ? ', non reçue' : ''})` : '';
-  return `<button type="button" class="sr-bell${sent ? ' is-sent' : ''}" data-sr-bell="${j}:${i}"${sent ? ' aria-disabled="true"' : ''}
-    aria-label="${escapeHtml(sent ? `${playerFullName(p)} : relancé ${srTime(r.at)}` : `Relancer ${playerFullName(p)} pour ${srWhen(s)}${last}`)}"
-    title="${escapeHtml(sent ? `Relancé ${srTime(r.at)}` : `Relancer${last}`)}">${SR_BELL}</button>`;
+  return `<button type="button" class="sr-bell${sent ? ' is-sent' : ''}" data-sr-bell="${j}:${i}"
+    aria-label="${escapeHtml(`Relancer ${playerFullName(p)} pour ${srWhen(s)}${last}`)}"
+    title="${escapeHtml(sent ? `Relancé ${srTime(r.at)} : relancer encore` : `Relancer${last}`)}">${SR_BELL}</button>`;
 }
 
 /* Envoi par paquets de 12 (limite du Worker) → { sent: [{ player_id, delivered }], skipped: [{ player_id, reason }] }. */
@@ -64,8 +66,6 @@ const srName = (id) => { const p = SR.players.find(x => x.id === id); return p ?
 
 async function srBellClick(b) {
   const [j, i] = b.dataset.srBell.split(':').map(Number), s = SR.sessions[j], p = SR.players[i];
-  const r = SR.remind.get(srKey(s.key, p.id));
-  if (b.getAttribute('aria-disabled') === 'true') return toast(`${playerFullName(p)} a été relancé ${srTime(r.at)} : nouvelle relance possible ${SR_REMIND_H} h après.`);
   if (b.disabled) return;
   b.disabled = true;
   try {
@@ -95,15 +95,15 @@ async function srTeamRemind() {
   const btn = document.getElementById('btnSrRemind'), team = (window.CLUB_TEAMS || []).find(t => t.id === SR.team);
   const cols = srTodayCols().map(({ s, j }) => {
     const col = SR.players.map((p, i) => ({ p, c: SR.cells[i][j] })).filter(x => x.c === 'wait');
-    const to = col.filter(x => srRemindable(x.c, s, x.p) && !srRecent(SR.remind.get(srKey(s.key, x.p.id)))).map(x => x.p);
+    const to = col.filter(x => srRemindable(x.c, s, x.p)).map(x => x.p);
     return { s, to, again: col.filter(x => x.p.auth_user_id && srRecent(SR.remind.get(srKey(s.key, x.p.id)))).length, noAccount: col.filter(x => !x.p.auth_user_id).length };
   });
   const total = cols.reduce((n, c) => n + c.to.length, 0);
   if (!cols.length) return toast('Aucune séance dont la saisie est encore ouverte.');
-  if (!total) return toast('Aucun joueur à relancer : ils ont répondu, ont déjà été relancés ou n’ont pas de compte.');
+  if (!total) return toast('Aucun joueur à relancer : ils ont répondu ou n’ont pas de compte.');
   const lines = cols.map(c => `${c.s.match ? 'Match' : 'Séance'} « ${c.s.adversaire || c.s.titre} » ${srWhen(c.s)} : ${c.to.length} joueur${c.to.length > 1 ? 's' : ''}`
     + (c.to.length ? ` – ${c.to.map(playerFullName).join(', ')}` : '')
-    + (c.again ? `. Déjà relancés : ${c.again}` : '') + (c.noAccount ? `. Sans compte : ${c.noAccount}` : '') + '.');
+    + (c.again ? `. Dont ${c.again} déjà relancé${c.again > 1 ? 's' : ''} récemment` : '') + (c.noAccount ? `. Sans compte : ${c.noAccount}` : '') + '.');
   if (!await confirmDialog(`Notifier l’équipe ${team?.nom || ''} – RPE du ${srShort(cols[0].s.date_seance)} ? ${total} joueur${total > 1 ? 's' : ''} sans réponse recevront un rappel sur leur téléphone.\n\n${lines.join('\n')}`, { ok: 'Envoyer' })) return;
   btn.disabled = true;
   const res = [];
@@ -121,4 +121,49 @@ async function srTeamRemind() {
   document.getElementById('srRemindOut').classList.remove('hidden');
   toast(`${ok.length} notification${ok.length > 1 ? 's' : ''} envoyée${ok.length > 1 ? 's' : ''}${ko.length ? `, ${ko.length} échec${ko.length > 1 ? 's' : ''}` : ''}.`, ko.length && !ok.length ? 'error' : 'success');
   loadSr(true);
+}
+
+/* ---------- Courbatures du jour, formulaire (lmfc_v79.sql) ----------
+   La fenêtre commune (remind-ui.js) : la base dit qui serait notifié et pourquoi pas les autres,
+   on décoche, on envoie. Joueurs : ceux de l'équipe affichée. */
+const SR_SORE_ROLES = ['admin', 'coach', 'prepa'], SR_FORM_ROLES = ['admin', 'prepa'];
+const srTeamName = () => (window.CLUB_TEAMS || []).find(t => t.id === SR.team)?.nom || '';
+const srRemindPlayers = () => SR.players.map(p => ({ id: p.id, name: playerFullName(p) }));
+function srOtherBtns() {
+  const role = window.CURRENT_PROFILE?.role, on = SR.remind !== null;
+  document.getElementById('btnSrSore')?.classList.toggle('hidden', !on || !SR_SORE_ROLES.includes(role));
+  document.getElementById('btnSrForm')?.classList.toggle('hidden', !on || !SR_FORM_ROLES.includes(role));
+}
+function srSoreRemind() {
+  if (!SR.players.length) return toast('Aucun joueur dans cette équipe.');
+  openRemindDialog({ kind: 'courbatures', players: srRemindPlayers(),
+    label: `${srTeamName()} : les joueurs qui ont une séance aujourd’hui et n’ont pas rempli leurs courbatures.` });
+}
+/* Formulaire : les formulaires actifs affectés à l'équipe affichée (la RLS ne rend que ceux que le compte gère). */
+async function srFormRemind() {
+  if (!SR.players.length) return toast('Aucun joueur dans cette équipe.');
+  const { data, error } = await sb.from('custom_forms').select('id, titre, custom_form_teams!inner(team_id)')
+    .eq('actif', true).is('source', null).eq('custom_form_teams.team_id', SR.team).order('titre');
+  if (error) { console.error('Formulaires illisibles', error); return toast(error.message, 'error'); }
+  if (!data.length) return toast(`Aucun formulaire actif pour ${srTeamName() || 'cette équipe'}.`);
+  const pick = el('select', { id: 'srFormPick', 'aria-label': 'Formulaire à rappeler' });
+  pick.innerHTML = data.map(f => `<option value="${f.id}">${escapeHtml(f.titre)}</option>`).join('');
+  const cancel = el('button', { type: 'button', class: 'btn' }, 'Annuler');
+  const go = el('button', { type: 'button', class: 'btn btn-primary' }, 'Continuer');
+  const box = el('div', { class: 'modal-backdrop open dlg' },
+    el('div', { class: 'modal dlg-box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'srFormTitle' },
+      el('h2', { class: 'as-h3', id: 'srFormTitle' }, 'Notifier : un formulaire'),
+      el('div', { class: 'field' }, el('label', { class: 'field-label', for: 'srFormPick' }, 'Formulaire'), pick),
+      el('p', { class: 'dlg-body' }, `${srTeamName()} : la fenêtre suivante dit qui recevra un rappel (ceux qui ne l’ont pas encore rempli).`),
+      el('div', { class: 'modal-actions' }, cancel, go)));
+  const back = document.activeElement, close = () => { box.remove(); back?.focus?.(); };
+  cancel.addEventListener('click', close);
+  box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
+  go.addEventListener('click', () => {
+    const f = data.find(x => x.id === Number(pick.value));
+    close();
+    openRemindDialog({ kind: 'formulaire', id: f.id, players: srRemindPlayers(), label: `« ${f.titre} » – ${srTeamName()}` });
+  });
+  document.body.append(box);
+  pick.focus();
 }

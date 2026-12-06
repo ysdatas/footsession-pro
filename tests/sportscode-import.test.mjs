@@ -62,4 +62,32 @@ assert.deepEqual([r.out.length, r.beyond], [2, 1], 'le duel après la fin de la 
 assert.equal(run('scDrafts(plan.rows[1].items, picks, []).out.length', { plan, picks }), 1, 'Capsule décochée');
 assert.equal(run('scDrafts([plan.rows[0].items[0], plan.rows[0].items[0]], picks, []).out.length', { plan, picks }), 1, 'doublon dans le XML');
 
+/* Prénoms seuls (codes de ligne « Aaron », « Steevan », « Matt ») : identique, lettres doublées, une lettre, diminutif. */
+const squad = [{ id: 10, prenom: 'Aaron', nom: 'DIALLO', team_id: 1 }, { id: 11, prenom: 'Steevane', nom: 'LABEAU', team_id: 1 },
+  { id: 12, prenom: 'Mathieu', nom: 'DRUELLE', team_id: 1 }, { id: 13, prenom: 'Florian', nom: 'MARTIN', team_id: 1 },
+  { id: 14, prenom: 'Florian', nom: 'PETIT', team_id: 2 }, { id: 15, prenom: 'Mathis', nom: 'GAUDIN', team_id: 1 }];
+const who = (t, opts = 'undefined') => run(`scWho(${JSON.stringify(t)}, squad, ${opts})?.id ?? null`, { squad });
+assert.deepEqual(['Aaron', 'Aron', 'Steevan', 'C Off', 'Bloc équipe', 'CF Def', 'Phase de construction'].map(t => who(t, '{ loose: true }')),
+  [10, 10, 11, null, null, null, null], 'prénom seul ou proche ; les autres codes ne nomment personne');
+assert.equal(who('Steevan'), null, 'un libellé : prénom exact seulement');
+assert.equal(who('Aaron'), 10, 'un libellé : prénom exact');
+assert.equal(who('Matt', '{ loose: true }'), null, 'Mathieu ou Mathis : personne');
+assert.equal(who('Matt', '{ loose: true, prefer: [p => p.id === 12] }'), 12, 'départagé par les joueurs du match');
+assert.equal(who('Florian', '{ loose: true }'), null, 'deux Florian');
+assert.equal(who('Florian', '{ loose: true, prefer: [p => p.id === 99, p => p.team_id === 1] }'), 13, 'départagé par l’équipe');
+const xml = [{ start: 5, end: 9, code: 'Aaron', labels: L('Passe', 'Réussie') }, { start: 20, end: 24, code: 'Aaron', labels: L('Tir') },
+  { start: 40, end: 44, code: 'Aaron', labels: L('Passe') }, { start: 60, end: 64, code: 'C Off', labels: [] }];
+const plan2 = run('scPlan(xml, squad)', { xml, squad });
+assert.deepEqual(plan2.rows.map(r => [r.key, r.player_id, r.items.map(i => i.type)]),
+  [['p10', 10, ['Passe', 'Tir', 'Passe']], ['c:C Off', null, ['C Off']]], 'Aaron reconnu : ses actions sont ses libellés');
+
+/* Numéros, à la suite de ceux déjà sur la vidéo. */
+const out = [{ label: 'Passe', draft: {} }, { label: 'Tir', draft: {} }, { label: 'Passe', draft: {} }];
+assert.deepEqual(run('scNumber(out, ["Passe 3", "Tir", null])', { out }).map(x => x.label), ['Passe 4', 'Tir 1', 'Passe 5']);
+
+/* Déjà importées : à modifier (même découpage), pas à recréer. */
+const picks2 = { Passe: { action: 'passe', on: true }, Tir: { action: 'tir', on: true } };
+r = run('scDrafts(plan2.rows[0].items, picks2, [{ id: 7, start_sec: 5.1, end_sec: 9, label: "Passe 1" }])', { plan2, picks2 });
+assert.deepEqual([r.out.length, r.skipped, r.upd.map(u => [u.id, u.draft.action, u.draft.start_sec])], [2, 1, [[7, 'passe', 5.1]]]);
+
 console.log('sportscode-import : OK');

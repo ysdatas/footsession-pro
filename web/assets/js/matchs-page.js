@@ -52,6 +52,14 @@ const playerOf = (id) => clubPlayers.find(p => p.id === id);
   initTabs();
   initEditor();
   document.getElementById('matchList').addEventListener('click', (e) => {
+    const g = e.target.closest('[data-mt-group]');
+    if (g) {
+      mtByMonth = g.dataset.mtGroup === 'month';
+      try { localStorage.setItem('lmfc.mt.mois', mtByMonth ? '1' : '0'); } catch { /* sans stockage : pour cette visite */ }
+      renderMatches();
+      document.querySelector(`[data-mt-group="${g.dataset.mtGroup}"]`)?.focus();
+      return;
+    }
     const row = e.target.closest('[data-match]');
     if (!row) return;
     if (pick.on) return pickMatch(Number(row.dataset.match), e.shiftKey);
@@ -140,6 +148,11 @@ function renderComps() {
 }
 
 /* ---------- Liste des matchs ---------- */
+/* Liste ou par mois (lmfc.mt.mois sur l'appareil). */
+let mtByMonth = (() => { try { return localStorage.getItem('lmfc.mt.mois') === '1'; } catch { return false; } })();
+const mtMonthName = (ym) => new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(new Date(`${ym}-01T12:00`)).replace(/^./, c => c.toUpperCase());
+const mtRecord = (list) => { const n = (r) => list.filter(m => resultOf(m) === r).length;
+  return `${list.length} match${list.length > 1 ? 's' : ''} – ${n('v')} V – ${n('n')} N – ${n('d')} D`; };
 function renderMatches() {
   renderComps();
   renderMatchBulk();
@@ -148,19 +161,29 @@ function renderMatches() {
   document.getElementById('matchSub').textContent = [`${shown.length} match${shown.length > 1 ? 's' : ''}`,
     shown.length ? `${n('v')} V – ${n('n')} N – ${n('d')} D` : '', team?.nom].filter(Boolean).join(' – ');
   const dupNote = comp === 'dup' ? '<p class="mt-dup-help">Même date, même adversaire : ouvrez celui à garder (de préférence l’import FFF), puis « Réunir dans ce match ». Tant qu’ils sont deux, un joueur présent dans les deux compte deux matchs.</p>' : '';
+  const row = (m) => {
+    const twin = dups.get(m.id);
+    const players = (m.match_players?.[0]?.count || 0) + (m.hors_plateforme?.length || 0);
+    const sub = [m.heure?.slice(0, 5), m.competition, LIEUX[m.lieu], !currentTeamId() && teamName(m.team_id)].filter(Boolean).map(escapeHtml).join(' – ');
+    const on = pick.ids.has(m.id);
+    return `<button type="button" class="mt-row${pick.on ? ` is-selectable${on ? ' is-picked' : ''}` : ''}" data-match="${m.id}"${pick.on ? ` role="checkbox" aria-checked="${on}"` : ''}>
+      ${pick.on ? selCheckHtml(on) : ''}<span class="mt-date">${fmtDateFr(m.date_match)}</span>
+      <span class="mt-main"><strong>${escapeHtml(m.adversaire)}${twin ? ` <span class="mt-dup" title="${escapeHtml(`Même date et même adversaire : ${twin.map(t => `${t.adversaire}${teamName(t.team_id) ? ` (${teamName(t.team_id)})` : ''}`).join(', ')}`)}">Doublon ?</span>` : ''}</strong>${sub ? `<small>${sub}</small>` : ''}</span>
+      <span class="mt-count">${players ? `${players} joueur${players > 1 ? 's' : ''}` : ''}</span>
+      ${scoreHtml(m)}
+    </button>`;
+  };
+  // Par mois (choix gardé sur l'appareil) : un titre par mois, avec son bilan, du plus récent au plus ancien.
+  const months = [];
+  if (mtByMonth) shown.forEach(m => { const k = String(m.date_match).slice(0, 7); if (months.at(-1)?.k !== k) months.push({ k, list: [] }); months.at(-1).list.push(m); });
+  const bar = `<div class="mt-listbar"><div class="segmented" role="group" aria-label="Affichage des matchs">
+    <button type="button" data-mt-group="list" aria-pressed="${!mtByMonth}">Liste</button>
+    <button type="button" data-mt-group="month" aria-pressed="${mtByMonth}">Par mois</button></div></div>`;
   document.getElementById('matchList').innerHTML = shown.length
-    ? `${dupNote}<div class="mt-list">${shown.map(m => {
-        const twin = dups.get(m.id);
-        const players = (m.match_players?.[0]?.count || 0) + (m.hors_plateforme?.length || 0);
-        const sub = [m.heure?.slice(0, 5), m.competition, LIEUX[m.lieu], !currentTeamId() && teamName(m.team_id)].filter(Boolean).map(escapeHtml).join(' – ');
-        const on = pick.ids.has(m.id);
-        return `<button type="button" class="mt-row${pick.on ? ` is-selectable${on ? ' is-picked' : ''}` : ''}" data-match="${m.id}"${pick.on ? ` role="checkbox" aria-checked="${on}"` : ''}>
-          ${pick.on ? selCheckHtml(on) : ''}<span class="mt-date">${fmtDateFr(m.date_match)}</span>
-          <span class="mt-main"><strong>${escapeHtml(m.adversaire)}${twin ? ` <span class="mt-dup" title="${escapeHtml(`Même date et même adversaire : ${twin.map(t => `${t.adversaire}${teamName(t.team_id) ? ` (${teamName(t.team_id)})` : ''}`).join(', ')}`)}">Doublon ?</span>` : ''}</strong>${sub ? `<small>${sub}</small>` : ''}</span>
-          <span class="mt-count">${players ? `${players} joueur${players > 1 ? 's' : ''}` : ''}</span>
-          ${scoreHtml(m)}
-        </button>`;
-      }).join('')}</div>`
+    ? `${dupNote}${bar}${mtByMonth ? months.map(g => `<section class="mt-month" aria-label="${escapeHtml(mtMonthName(g.k))}">
+        <h2 class="as-h4 mt-month-title">${escapeHtml(mtMonthName(g.k))} <small>${mtRecord(g.list)}</small></h2>
+        <div class="mt-list">${g.list.map(row).join('')}</div></section>`).join('')
+      : `<div class="mt-list">${shown.map(row).join('')}</div>`}`
     : `<div class="empty">Aucun match enregistré.${CAN_EDIT_MATCH ? '<br>Cliquez sur « + Nouveau match ».' : ''}</div>`;
 }
 

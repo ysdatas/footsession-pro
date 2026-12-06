@@ -36,6 +36,8 @@
       </div>
       <div class="page-actions">
         <button class="btn btn-primary" id="btnSrRemind" type="button" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg> Notifier toute l’équipe – RPE du jour</button>
+        <button class="btn hidden" id="btnSrSore" type="button">Courbatures du jour</button>
+        <button class="btn hidden" id="btnSrForm" type="button">Formulaire…</button>
         <button class="btn" id="btnSrPdf" type="button">Exporter PDF</button>
         <a class="btn hidden" id="btnSrForms" href="formulaires">Formulaires</a>
       </div>
@@ -55,6 +57,7 @@
       <div class="segmented" role="group" aria-label="Séances affichées">
         <label class="sr-n is-on" data-sr-n="n" for="srN">Les <input type="number" id="srN" min="1" max="200" step="1" value="10" inputmode="numeric"> dernières</label>
         <button type="button" data-sr-n="week" aria-pressed="false">Semaine</button>
+        <button type="button" data-sr-n="month" aria-pressed="false">Mois</button>
         <button type="button" data-sr-n="dates" aria-pressed="false">Dates</button>
       </div>
       <div class="sr-period hidden" id="srPeriod" role="group" aria-label="Période"></div>
@@ -115,6 +118,7 @@
   <script src="assets/js/rpe-pdf.js"></script>
   <script src="assets/js/soreness.js"></script>
   <script src="assets/js/form-alerts.js"></script>
+  <script src="assets/js/remind-ui.js"></script>   <!-- relances courbatures et formulaire (lmfc_v79.sql) -->
   <script src="assets/js/suivi-rpe-remind.js"></script>
   <script src="assets/js/suivi-rpe-page.js"></script>
 </body>

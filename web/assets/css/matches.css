@@ -248,3 +248,9 @@ a.mt-row { text-decoration: none; }
   border-radius: 999px; font-size: var(--fs-sm); cursor: pointer; }
 .ma-chip:has(input:checked) { border-color: var(--gold-border); background: rgba(var(--gold-rgb), .1); }
 .ma-chip input { accent-color: var(--gold); margin: 0; }
+
+/* Liste ou par mois (matchs-page.js) */
+.mt-listbar { display: flex; justify-content: flex-end; margin: 0 0 12px; }
+.mt-month + .mt-month { margin-top: 24px; }
+.mt-month-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; }
+.mt-month-title small { color: var(--text-secondary); font-weight: 400; font-size: var(--fs-sm); }

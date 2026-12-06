@@ -1,7 +1,7 @@
 /* ============================================================
    LMFC Performance — suivi-rpe-page.js (suivi-rpe)
    Suivi RPE du staff (lmfc_v29.sql), équipe par équipe ; les n dernières
-   séances (nombre au choix, gardé sur l'appareil), une semaine (‹ ›) ou des dates (du … au …), avec
+   séances (nombre au choix, gardé sur l'appareil), une semaine (‹ ›), un mois (‹ ›) ou des dates (du … au …), avec
    les matchs de la même période (lmfc_v38.sql), mêlés aux séances :
      - capsules : les équipes du compte (toutes s'il n'est pas
        restreint), indépendantes du menu « Équipe » ; ?team= dans
@@ -33,6 +33,10 @@ const srIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 
 const srToday = () => srIso(new Date());
 const srDays = (iso, n) => { const d = new Date(`${iso}T12:00`); d.setDate(d.getDate() + n); return srIso(d); };
 const srMonday = (iso) => srDays(iso, -((new Date(`${iso}T12:00`).getDay() + 6) % 7));
+/* Mois de iso : du 1er au dernier jour ; n : décalage en mois. */
+const srMonth = (iso, n = 0) => { const d = new Date(`${iso.slice(0, 7)}-01T12:00`); d.setMonth(d.getMonth() + n);
+  const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 12); return { mode: 'month', from: srIso(d), to: srIso(end) }; };
+const srMonthName = (iso) => new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(new Date(`${iso}T12:00`)).replace(/^./, c => c.toUpperCase());
 const srShort = (iso) => new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' }).format(new Date(`${iso}T12:00`));
 // L'heure, seulement les jours à plusieurs séances : elle seule les distingue alors.
 const srHour = (s) => (SR.sessions.some(x => x.key !== s.key && x.date_seance === s.date_seance) && s.heure?.slice(0, 5)) || '';
@@ -59,6 +63,8 @@ const srTeams = () => { const all = window.CLUB_TEAMS || [], mine = accountTeams
   if (SR.scope === 'match' && SR.view === 'sore') SR.view = 'dash';   // les courbatures suivent les jours de séance
   document.getElementById('srBody').addEventListener('click', srClick);
   document.getElementById('btnSrRemind').addEventListener('click', srTeamRemind);
+  document.getElementById('btnSrSore').addEventListener('click', srSoreRemind);   // suivi-rpe-remind.js (lmfc_v79.sql)
+  document.getElementById('btnSrForm').addEventListener('click', srFormRemind);
   document.getElementById('srBar').addEventListener('click', (e) => {
     const n = e.target.closest('[data-sr-n]'), v = e.target.closest('[data-sr-view]'), sc = e.target.closest('[data-sr-scope]');
     if (sc && sc.dataset.srScope !== SR.scope) {
@@ -82,6 +88,8 @@ const srTeams = () => { const all = window.CLUB_TEAMS || [], mine = accountTeams
     srUrl(); renderSrTeams(); loadSr();
   });
   document.getElementById('srPeriod').addEventListener('click', (e) => {
+    const m = e.target.closest('[data-sr-month]');
+    if (m && !m.disabled) { SR.period = srMonth(SR.period.from, Number(m.dataset.srMonth)); srPressed(); loadSr(); return; }
     const w = e.target.closest('[data-sr-week]');
     if (!w || w.disabled) return;
     const from = srDays(SR.period.from, 7 * Number(w.dataset.srWeek));
@@ -98,10 +106,12 @@ const srTeams = () => { const all = window.CLUB_TEAMS || [], mine = accountTeams
   faLoad();   // alertes des questionnaires (form-alerts.js, lmfc_v62.sql)
 })();
 
-/* Les n dernières séances (nombre au choix, gardé sur l'appareil), une semaine (celle d'aujourd'hui pour commencer) ou des dates (4 semaines). */
+/* Les n dernières séances (nombre au choix, gardé sur l'appareil), une semaine (celle d'aujourd'hui pour commencer),
+   un mois (celui d'aujourd'hui) ou des dates (4 semaines). */
 function srChoose(v) {
   const today = srToday();
   if (v === 'week') SR.period = SR.period?.mode === 'week' ? SR.period : { mode: 'week', from: srMonday(today), to: srDays(srMonday(today), 6) };
+  else if (v === 'month') SR.period = SR.period?.mode === 'month' ? SR.period : srMonth(today);
   else if (v === 'dates') SR.period = SR.period?.mode === 'dates' ? SR.period : { mode: 'dates', from: SR.period?.from || srDays(today, -27), to: SR.period?.to || today };
   else { SR.period = null; SR.n = Math.min(200, Math.max(1, Math.round(Number(v)) || 10)); try { localStorage.setItem('lmfc.sr.n', SR.n); } catch { /* sans stockage */ } }
   srPressed(); loadSr();
@@ -126,6 +136,10 @@ function srPressed() {
     ? `<button class="btn btn-sm" type="button" data-sr-week="-1" aria-label="Semaine précédente"><span class="arr arr-prev" aria-hidden="true"></span></button>
        <strong>Semaine du ${srShort(p.from)} au ${srShort(p.to)}</strong>
        <button class="btn btn-sm" type="button" data-sr-week="1" aria-label="Semaine suivante"${p.to >= today ? ' disabled' : ''}><span class="arr arr-next" aria-hidden="true"></span></button>`
+    : p.mode === 'month'
+    ? `<button class="btn btn-sm" type="button" data-sr-month="-1" aria-label="Mois précédent"><span class="arr arr-prev" aria-hidden="true"></span></button>
+       <strong>${srMonthName(p.from)}</strong>
+       <button class="btn btn-sm" type="button" data-sr-month="1" aria-label="Mois suivant"${p.to >= today ? ' disabled' : ''}><span class="arr arr-next" aria-hidden="true"></span></button>`
     : `<label for="srFrom">Du</label><input type="date" id="srFrom" value="${p.from}" max="${today}">
        <label for="srTo">au</label><input type="date" id="srTo" value="${p.to}" max="${today}">`;
   document.querySelectorAll('[data-sr-view]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.srView === SR.view)));
@@ -249,7 +263,7 @@ function srCell(s, p) {
 }
 
 function renderSr() {
-  srTeamBtn();
+  srTeamBtn(); srOtherBtns();
   const team = (window.CLUB_TEAMS || []).find(t => t.id === SR.team), body = document.getElementById('srBody');
   if (SR.view === 'hist') { renderSrHist(body); return; }   // suivi-rpe-hist.js : ses propres données
   if (!SR.sessions.length) {

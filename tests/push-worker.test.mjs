@@ -215,7 +215,8 @@ assert.match((await r.json()).error, /saisie est fermée/, 'le refus de la base 
 /* ---------- Relances d'avis et de vidéos (lmfc_v59.sql) : même circuit, autre fonction de la base ---------- */
 delete REMIND.error;
 for (const bad of [{ kind: 'seance', id: 1, players: [10] }, { kind: 'avis', id: null, players: [10] }, { kind: 'video', id: 3, players: [10] },
-  { kind: 'video', players: Array.from({ length: 13 }, (_, i) => i) }]) {
+  { kind: 'video', players: Array.from({ length: 13 }, (_, i) => i) },
+  { kind: 'courbatures', id: 4, players: [10] }, { kind: 'formulaire', id: null, players: [10] }, { kind: 'formulaire', id: '7', players: [10] }]) {
   assert.equal((await call('POST', '/api/push/remind', { token: jwt(COACH), body: bad })).status, 400, `relance invalide refusée : ${JSON.stringify(bad)}`);
 }
 assert.equal((await call('POST', '/api/push/remind', { body: { kind: 'video', players: [10] } })).status, 401, 'sans connexion');
@@ -231,5 +232,11 @@ assert.deepEqual(received[0].msg, VID, 'lien avec la relance (lecture)');
 REMIND.fn = null;
 r = await call('POST', '/api/push/remind', { token: jwt(COACH), body: { kind: 'avis', id: 5, players: [10] } });
 assert.deepEqual([REMIND.fn, REMIND.args.p_id], ['remind_take', 5], 'avis : le match');
+/* lmfc_v79.sql : courbatures du jour (sans identifiant) et formulaire (son identifiant). */
+REMIND.fn = null;
+r = await call('POST', '/api/push/remind', { token: jwt(COACH), body: { kind: 'courbatures', players: [10] } });
+assert.deepEqual([r.status, REMIND.fn, REMIND.args], [200, 'remind_take', { p_kind: 'courbatures', p_id: null, p_players: [10] }], 'courbatures : sans identifiant');
+r = await call('POST', '/api/push/remind', { token: jwt(COACH), body: { kind: 'formulaire', id: 7, players: [10] } });
+assert.deepEqual([r.status, REMIND.args.p_kind, REMIND.args.p_id], [200, 'formulaire', 7], 'formulaire : son identifiant');
 
-console.log('push-worker : OK (RFC 8291, VAPID, droits, nettoyage, calendrier, courbatures, relances RPE, avis, vidéos)');
+console.log('push-worker : OK (RFC 8291, VAPID, droits, nettoyage, calendrier, courbatures, relances RPE, avis, vidéos, courbatures, formulaires)');
