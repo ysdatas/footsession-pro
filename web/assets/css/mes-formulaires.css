@@ -70,7 +70,8 @@
 .mf-chips.is-text .mf-chip-v { font-size:var(--fs-sm); font-weight:500; line-height:1.25; }
 .mf-chip-l { color:var(--text-secondary); font-size:11px; line-height:1.2; }
 .mf-chip:has(input:focus-visible) { outline:2px solid var(--gold); outline-offset:2px; }
-.mf-chip:has(input:checked) { border-color:var(--lv); background:color-mix(in srgb, var(--lv) 28%, var(--bg-card)); }
+.mf-chip:has(input:checked) { border-color:color-mix(in srgb, var(--lv) 60%, transparent); background:color-mix(in srgb, var(--lv) 22%, var(--bg-card));
+  color:color-mix(in srgb, var(--lv) 40%, #fff); }   /* comme les valeurs RPE : une teinte, chiffre clair */
 .mf-chip:has(input:checked) .mf-chip-l { color:var(--text-primary); }
 .mf-chip-out { min-height:1.3em; margin:6px 0 0; color:var(--text-secondary); font-size:var(--fs-xs); }
 
