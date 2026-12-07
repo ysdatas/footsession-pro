@@ -471,3 +471,16 @@
 .merge-route { margin: 0 0 8px; font-weight: 600; }
 .merge-list { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 4px; font-size: var(--fs-sm); }
 .merge-warn { margin: 0 0 8px; color: var(--danger); }
+
+/* ---------- Liste des séances, style sobre (07/12) : texte simple, or pour la semaine en cours et le survol ---------- */
+.week-folder.is-current { border-color: var(--gold-border); }
+.week-folder.is-current .week-head { box-shadow: inset 3px 0 0 var(--gold); }
+.week-now { color: var(--text-primary); font-weight: 600; }
+.week-now::before { content: "|"; margin: 0 8px; color: var(--text-muted); font-weight: 400; }
+.ss-table tbody tr:nth-child(even) { background: rgba(255, 255, 255, .022); }   /* une ligne sur deux, comme Retours de match */
+.ss-table tbody tr:hover { background: var(--bg-hover); box-shadow: inset 3px 0 0 var(--gold); }
+.ss-title { color: var(--text-primary); font-weight: 600; text-decoration: none; }
+.ss-title:hover, .ss-title:focus-visible { color: var(--gold); }
+.ss-note { margin-left: 6px; color: var(--text-muted); font-size: var(--fs-xs); }
+.ss-num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.ss-table .btn-danger:not(:hover):not(:focus-visible) { border-color: var(--border); background: transparent; color: var(--text-secondary); }

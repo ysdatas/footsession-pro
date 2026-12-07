@@ -166,11 +166,11 @@ function renderGrouped(list, searching) {
       plage = weekRangeLabel(key);
     }
 
-    return `<div class="week-folder ${open ? 'open' : ''}" data-week="${key}">
+    return `<div class="week-folder${open ? ' open' : ''}${isCurrent ? ' is-current' : ''}" data-week="${key}">
       <button class="week-head" type="button" data-do="toggleWeek" data-arg="${key}">
         <span class="week-chevron"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
         <span class="week-title">${escapeHtml(titre)}</span>
-        <span class="week-range">${escapeHtml(plage)}${isCurrent ? ' <span class="badge badge-gold">EN COURS</span>' : ''}</span>
+        <span class="week-range">${escapeHtml(plage)}${isCurrent ? '<span class="week-now">En cours</span>' : ''}</span>
         <span class="week-meta">${items.length} séance${items.length > 1 ? 's' : ''} | ${fmtMin(travail)} min de travail</span>
       </button>
       <div class="week-body">${table(items)}</div>
@@ -188,17 +188,17 @@ window.toggleWeek = (key) => {
 
 function table(list) {
   const canWrite = canEditTeamContent(myProfile.role);
-  return `<table class="table">
+  return `<table class="table ss-table">
     <thead><tr><th>Titre</th><th>Date</th><th>Équipe</th><th>Durée séance</th><th>Temps de travail</th><th>Procédés</th><th></th></tr></thead>
     <tbody>
       ${list.map(s => `
         <tr>
-          <td><a class="text-gold" href="session-edit?id=${s.id}">${escapeHtml(s.titre)}</a>${s.fusionnee_dans ? ' <span class="badge" title="Vide : son contenu est dans la séance gardée. Ouvrez-la pour annuler la fusion.">Fusionnée</span>' : ''}</td>
-          <td>${escapeHtml(fmtDateFr(s.date_seance))}</td>
+          <td><a class="ss-title" href="session-edit?id=${s.id}">${escapeHtml(s.titre)}</a>${s.fusionnee_dans ? '<span class="ss-note" title="Vide : son contenu est dans la séance gardée. Ouvrez-la pour annuler la fusion.">fusionnée</span>' : ''}</td>
+          <td class="ss-num">${escapeHtml(fmtDateFr(s.date_seance))}</td>
           <td>${escapeHtml(s.equipe || '—')}</td>
-          <td>${fmtMin(s.duree_min)} min</td>
-          <td>${fmtMin(sessionWorkMin(s.procedures))} min</td>
-          <td>${(s.procedures || []).length}</td>
+          <td class="ss-num">${fmtMin(s.duree_min)} min</td>
+          <td class="ss-num">${fmtMin(sessionWorkMin(s.procedures))} min</td>
+          <td class="ss-num">${(s.procedures || []).length}</td>
           <td style="text-align:right;white-space:nowrap;">
             <a class="btn btn-sm" href="session-edit?id=${s.id}">Ouvrir</a>
             <button class="btn btn-sm" type="button" title="Fiche détaillée" data-do="pdf" data-arg="${s.id}">PDF</button>
