@@ -105,6 +105,22 @@
       </div>
       <div id="memberList"><p class="text-muted">Chargement…</p></div>
     </section>
+
+    <!-- Téléchargement des matchs (club-downloads.js, lmfc_v83.sql) : administrateur seulement -->
+    <section class="card hidden" id="dlCard" style="margin-top:18px;">
+      <div class="members-head">
+        <h2 class="as-h3">Téléchargement des matchs <span id="dlCount"></span></h2>
+        <input id="dlSearch" type="search" placeholder="Rechercher un joueur…" aria-label="Rechercher un joueur" autocomplete="off">
+      </div>
+      <p class="text-muted card-lead">Les joueurs cochés peuvent télécharger la vidéo de leurs matchs (Mes vidéos). Les autres la regardent en ligne seulement.</p>
+      <div class="dl-tools" id="dlTools">
+        <label for="dlTeam">Équipe</label>
+        <select id="dlTeam"><option value="">Toutes les équipes</option></select>
+        <button class="btn btn-sm" type="button" data-dl-all="1">Tout cocher</button>
+        <button class="btn btn-sm" type="button" data-dl-all="0">Tout décocher</button>
+      </div>
+      <div id="dlList" class="dl-list"><p class="text-muted">Chargement…</p></div>
+    </section>
   </main>
 
   <!-- Accès d'un membre du staff (club-access.js) -->
@@ -133,5 +149,6 @@
   <script src="assets/js/club-invite.js"></script>   <!-- accès préparés (lmfc_v55.sql) -->
   <script src="assets/js/club-page.js"></script>
   <script src="assets/js/club-access.js"></script>
+  <script src="assets/js/club-downloads.js"></script>   <!-- téléchargement des matchs (lmfc_v83.sql) -->
 </body>
 </html>

@@ -55,7 +55,9 @@ const LIB_PRIVE = 'r2/7/lib/1700000101.mp4', LIB_UTILISE = 'r2/7/lib/1700000102.
 const USERS = {
   staff7: { can: true, club: 7, sees: (p) => p.startsWith('r2/7/'), writes: () => true,
     lib: (p) => p.startsWith('r2/7/lib/') && p !== LIB_PRIVE, release: (p) => p.startsWith('r2/7/lib/') && p !== LIB_UTILISE },
-  joueur12: { can: false, club: 7, sees: (p) => p.startsWith('r2/7/12/'), writes: () => false, lib: () => false, release: () => false },
+  // dl : fichiers téléchargeables (video_download_paths, lmfc_v83.sql) ; le joueur 12 n'a pas le droit pour ses matchs (.mov ici).
+  joueur12: { can: false, club: 7, sees: (p) => p.startsWith('r2/7/12/'), writes: () => false, lib: () => false, release: () => false,
+    dl: (p) => !p.endsWith('.mov') },
   staff8: { can: true, club: 8, sees: (p) => p.startsWith('r2/8/'), writes: () => true, lib: (p) => p.startsWith('r2/8/lib/'), release: () => false },
   analyste7: { can: false, playerCan: true, club: 7, sees: (p) => p.startsWith('r2/7/12/') || p.startsWith('r2/7/13/'),
     writes: (id) => id === 12 || id === 13, lib: () => false, release: () => false },
@@ -73,6 +75,10 @@ globalThis.fetch = async (url, init) => {
   if (u.pathname === '/rest/v1/rpc/my_club_id') return Response.json(user.club);
   if (u.pathname === '/rest/v1/rpc/player_level') return Response.json(user.writes(JSON.parse(init.body).p_player) ? 'modification' : 'lecture');
   if (u.pathname === '/rest/v1/rpc/library_file_release') return Response.json(user.release(JSON.parse(init.body).p_path));
+  if (u.pathname === '/rest/v1/rpc/video_download_paths') {
+    if (user.noDl) return new Response('{"code":"PGRST202"}', { status: 404 });   // migration pas passée
+    return Response.json(JSON.parse(init.body).p_paths.filter(user.dl ?? (() => true)));
+  }
   if (u.pathname === '/rest/v1/player_videos' || u.pathname === '/rest/v1/library_files') {
     const asked = u.searchParams.get('storage_path').match(/"[^"]+"/g).map(s => s.slice(1, -1));
     assert.ok(asked.every(p => /\/lib\//.test(p) === u.pathname.endsWith('library_files')), 'chaque chemin vérifié sur sa table');
@@ -211,7 +217,7 @@ assert.equal((await call('GET', '/api/videos/sign')).status, 405);
 
 /* ---------- Lecture ---------- */
 const url = (await urlsOf('joueur12', [A]))[A];
-assert.match(url, /^\/api\/videos\/file\/r2\/7\/12\/1700000000\.mp4\?e=\d+&s=[\w-]+$/);
+assert.match(url, /^\/api\/videos\/file\/r2\/7\/12\/1700000000\.mp4\?e=\d+&s=[\w-]+&d=[\w-]+$/, 'téléchargeable : seconde signature');
 let r = await call('GET', url);
 assert.equal(r.status, 200);
 assert.equal(await r.text(), '0123456789');
@@ -251,7 +257,27 @@ assert.equal(r.headers.get('content-type'), 'video/mp4');
 assert.equal(r.headers.get('content-range'), 'bytes 0-9/10');
 assert.equal(await r.text(), '0123456789');
 
-const [, e, s] = url.match(/e=(\d+)&s=(.+)$/);
+/* ---------- Téléchargement (lmfc_v83.sql) : seconde signature, donnée selon la base ---------- */
+const mUrl = (await urlsOf('joueur12', [M]))[M];
+assert.doesNotMatch(mUrl, /&d=/, 'vidéo de match sans droit : lien de lecture seul');
+assert.equal((await call('GET', mUrl)).status, 200, 'il la regarde toujours');
+r = await call('GET', `${mUrl}&dl=1&n=match`);
+assert.equal(r.status, 403, 'téléchargement refusé sans la seconde signature');
+assert.match((await r.json()).error, /administrateur/);
+assert.equal((await call('GET', `${mUrl}&dl=1&d=${url.match(/&d=([\w-]+)/)[1]}`)).status, 403, 'la seconde signature d’un autre fichier ne vaut rien');
+const staffM = (await urlsOf('staff7', [M]))[M];
+assert.match(staffM, /&d=/, 'le staff télécharge comme avant');
+r = await call('GET', `${staffM}&dl=1&n=match`);
+assert.equal(r.status, 200);
+assert.match(r.headers.get('content-disposition'), /^attachment; filename="match\.mov"$/);
+USERS.staff7.noDl = true;   // lmfc_v83.sql pas encore passée : lecture oui, téléchargement non
+const noDl = (await urlsOf('staff7', [M]))[M];
+delete USERS.staff7.noDl;
+assert.doesNotMatch(noDl, /&d=/, 'sans réponse de la base : aucun lien de téléchargement');
+assert.equal((await call('GET', noDl)).status, 200);
+
+
+const [, e, s] = url.match(/e=(\d+)&s=([\w-]+)/);
 assert.equal((await call('GET', url.replace(/s=.+$/, 's=AAAA'))).status, 403, 'signature falsifiée');
 assert.equal((await call('GET', url.replace(/s=.+$/, 's=%%%'))).status, 403, 'signature illisible');
 assert.equal((await call('GET', `/api/videos/file/${B}?e=${e}&s=${s}`)).status, 403, 'la signature ne vaut que pour son chemin');

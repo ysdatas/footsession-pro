@@ -30,7 +30,7 @@ document.getElementById('pvContent').addEventListener('click', (e) => {
     if (!player) return;
     markReminderOpened();   // relance « vidéos à regarder » ouverte (app.js, lmfc_v59.sql)
     const [{ data: videos, error }, { data: seqs }, mRes] = await Promise.all([
-      sb.from('player_videos').select('id, titre, description, created_at, storage_path, thumb')
+      sb.from('player_videos').select('id, titre, description, created_at, storage_path, thumb, match_id')
         .eq('player_id', player.id).order('created_at', { ascending: false }),
       sb.from('video_sequences').select('*').eq('player_id', player.id),
       sb.rpc('my_matches'),
@@ -42,6 +42,7 @@ document.getElementById('pvContent').addEventListener('click', (e) => {
     document.getElementById('pvTabMatchs').classList.toggle('hidden', !pv.matchs);
     if (pv.tab === 'matchs' && !pv.matchs) pv.tab = 'videos';
     pv.videos = videos || [];
+    pv.dlMatchs = player.telecharge_matchs === true;   // l'administrateur décide (lmfc_v83.sql)
     pv.seqs = (seqs || []).sort((a, b) => String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || '')));
     if (pv.videos.length) {
       try {
@@ -83,8 +84,8 @@ function render() {
           <span class="vp-card-meta">${escapeHtml(new Date(v.created_at).toLocaleDateString('fr-FR'))} | ${list.length ? plural(list.length, 'séquence', 'séquences') : 'pas encore de séquence'}</span>
           ${v.description ? `<em>${escapeHtml(v.description).replace(/\n/g, '<br>')}</em>` : ''}
         </span>
-      </a><button class="vp-card-dl" type="button" data-dl-video="${v.id}" aria-label="Télécharger la vidéo « ${escapeHtml(v.titre)} »" title="Télécharger">
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button></div>`;
+      </a>${canDl(v) ? `<button class="vp-card-dl" type="button" data-dl-video="${v.id}" aria-label="Télécharger la vidéo « ${escapeHtml(v.titre)} »" title="Télécharger">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>` : ''}</div>`;
     }).join('')}</div>` : '<div class="empty">Aucune vidéo pour le moment. Ton staff ne t’a encore rien envoyé.</div>';
   } else {
     const list = pv.seqs.filter(s => pv.filter === 'all' || (pv.filter === 'draft' ? !s.submitted_at : !!s.submitted_at));
@@ -115,6 +116,10 @@ document.getElementById('pvChips').addEventListener('click', (e) => {
   pv.filter = b.dataset.filter; render();
 });
 
+/* Vidéo d'un match : téléchargeable si l'administrateur l'a permis à ce joueur ; les autres, toujours.
+   Le Worker décide aussi (seconde signature, lmfc_v83.sql) : ce test ne fait que cacher le bouton. */
+const canDl = (v) => !v.match_id || pv.dlMatchs;
+
 /* Télécharger une vidéo reçue. Le lien est signé à la demande par le Worker, qui ne
    signe que les vidéos que la RLS laisse voir à ce compte (player_videos : les siennes) ;
    ?dl=1 : le fichier arrive en pièce jointe, avec le titre pour nom. */
@@ -127,6 +132,7 @@ document.getElementById('pvContent').addEventListener('click', async (e) => {
   try {
     const u = await videoUrl(v.storage_path);
     if (!u) throw new Error('vidéo introuvable ou non autorisée');
+    if (u.startsWith('/api/videos/') && !u.includes('&d=')) throw new Error('l’administrateur du club ne te l’a pas permis');
     const name = (v.titre || 'video').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '-').slice(0, 60);
     const a = document.createElement('a');
     a.href = u.startsWith('/api/videos/') ? `${u}&dl=1&n=${encodeURIComponent(name)}` : u;
@@ -150,7 +156,8 @@ function matchCard(m) {
       <span class="vp-card-top"><strong>${m.equipe ? `${escapeHtml(m.equipe)} – ` : ''}${escapeHtml(m.adversaire)}</strong>${score ? `<span class="mm-score" aria-label="Score : ${score}">${score}</span>` : ''}</span>
       <span class="vp-card-meta">${escapeHtml(when)}</span>
       ${meta ? `<span class="vp-card-meta">${meta}</span>` : ''}
-      ${m.video_id ? `<a class="btn btn-sm mm-video" href="voir-video?id=${Number(m.video_id)}">Voir la vidéo du match</a>`
+      ${m.video_id ? `<span class="mm-actions"><a class="btn btn-sm mm-video" href="voir-video?id=${Number(m.video_id)}">Voir la vidéo du match</a>${pv.dlMatchs
+        ? `<button class="btn btn-sm" type="button" data-dl-video="${Number(m.video_id)}">Télécharger</button>` : ''}</span>`
         : '<span class="vp-card-meta">Vidéo du match pas encore disponible.</span>'}
     </span>
   </article>`;

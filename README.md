@@ -381,6 +381,11 @@ staff les partage. Ce n'est plus « un coach ne voit que ses données ».
                                            sportscode_imports : le XML d'une vidéo gardé pour reprendre l'import ;
                                            remind_kinds() (témoin) ; après lmfc_v78.sql ; retour arrière :
                                            lmfc_v79_retour.sql
+101. supabase/lmfc_v83.sql                 téléchargement des matchs par les joueurs : players.telecharge_matchs
+                                           (faux par défaut, l'administrateur seul le change : set_match_download,
+                                           Mon club) ; video_download_paths() (témoin), lue par le Worker qui ne
+                                           signe le lien ?dl=1 qu'à qui peut télécharger ; indépendante de v80 à
+                                           v82 (après lmfc_v79.sql) ; retour arrière : lmfc_v83_retour.sql
 ```
 
 ### `lmfc_v24.sql` + `lmfc_v25.sql` — bibliothèque vidéo

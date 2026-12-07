@@ -128,3 +128,16 @@
 .member-controls .resp-select { grid-column: 1 / 3; }
 .acc-scope .field-hint { display: block; margin-top: 6px; }
 .member-name .member-login { color: var(--text-muted); }
+
+/* Téléchargement des matchs (lmfc_v83.sql) : une ligne par joueur, séparée d'un filet. */
+.dl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.dl-tools label { color: var(--text-secondary); font-size: var(--fs-sm); }
+.dl-tools select { width: auto; min-width: 180px; }
+.dl-list { display: grid; max-height: 420px; overflow-y: auto; border-top: 1px solid var(--border); }
+.dl-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 4px;
+  border-bottom: 1px solid var(--border); cursor: pointer; }
+.dl-row:nth-child(even) { background: rgba(255, 255, 255, .022); }
+.dl-row:hover { background: var(--bg-hover); }
+.dl-row input { margin: 0; }
+.dl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.dl-row small { color: var(--text-secondary); font-size: var(--fs-xs); }

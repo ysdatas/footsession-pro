@@ -106,12 +106,18 @@ async function sign(request, env) {
     const q = new URLSearchParams({ select: 'storage_path', storage_path: `in.(${list.map(p => `"${p}"`).join(',')})` });
     return supabase(env, token, `/rest/v1/${table}?${q}`);
   };
-  const [players, library] = await Promise.all([
-    visible('player_videos', paths.filter(p => !isLib(p))), visible('library_files', paths.filter(isLib))]);
+  // Téléchargement (?dl=1) : seulement ce que la base permet (lmfc_v83.sql : joueur et vidéo de match,
+  // l'administrateur décide). Sans réponse de la base, aucun lien de téléchargement n'est signé.
+  const [players, library, canDl] = await Promise.all([
+    visible('player_videos', paths.filter(p => !isLib(p))), visible('library_files', paths.filter(isLib)),
+    supabase(env, token, '/rest/v1/rpc/video_download_paths', { method: 'POST', body: JSON.stringify({ p_paths: paths }) })]);
   if (!players || !library) return fail(401, 'Session expirée : reconnecte-toi.');
+  const dl = new Set(Array.isArray(canDl) ? canDl : []);
   const e = Math.floor(Date.now() / 1000) + TTL;
   const urls = {};
-  for (const { storage_path: p } of [...players, ...library]) urls[p] = `/api/videos/file/${p}?e=${e}&s=${await signPart(env, `${p}:${e}`)}`;
+  for (const { storage_path: p } of [...players, ...library]) {
+    urls[p] = `/api/videos/file/${p}?e=${e}&s=${await signPart(env, `${p}:${e}`)}${dl.has(p) ? `&d=${await signPart(env, `${p}:${e}:dl`)}` : ''}`;
+  }
   return Response.json({ urls });
 }
 
@@ -120,6 +126,11 @@ async function read(request, env, key, url) {
   const e = Number(url.searchParams.get('e'));
   if (!(e > Date.now() / 1000) || !(await validSig(env, `${key}:${e}`, url.searchParams.get('s') || ''))) {
     return fail(403, 'Lien de lecture expiré ou invalide.');
+  }
+  // Téléchargement (?dl=1) : il faut la seconde signature (d), que sign() ne donne qu'à qui peut
+  // télécharger ce fichier (lmfc_v83.sql). Vérifiée avant de lire le fichier.
+  if (url.searchParams.get('dl') && !(await validSig(env, `${key}:${e}:dl`, url.searchParams.get('d') || ''))) {
+    return fail(403, 'Téléchargement non autorisé : demandez-le à l’administrateur du club.');
   }
   const ranged = request.method === 'GET' && request.headers.has('range');
   let obj;
@@ -141,7 +152,7 @@ async function read(request, env, key, url) {
   h.set('etag', obj.httpEtag);
   h.set('accept-ranges', 'bytes');
   h.set('cache-control', 'private, max-age=3600');
-  // ?dl=1 : téléchargement du fichier d'origine (compilation, staff), nom lisible.
+  // ?dl=1 : téléchargement du fichier d'origine, nom lisible (seconde signature vérifiée plus haut).
   if (url.searchParams.get('dl')) {
     const name = (url.searchParams.get('n') || 'video').replace(/[^\w.-]+/g, '-').slice(0, 80);
     h.set('content-disposition', `attachment; filename="${name}.${key.split('.').pop()}"`);
