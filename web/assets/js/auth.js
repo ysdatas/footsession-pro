@@ -95,7 +95,7 @@ async function requireAuth(opts = {}) {
      ses vidéos. */
   const currentPage = (window.location.pathname.split('/').pop() || '')
     .replace(/\.html$/i, '') || 'index';
-  const PLAYER_PAGES = ['mon-espace', 'mes-videos', 'voir-video', 'player-performance', 'mon-programme', 'calendrier'];
+  const PLAYER_PAGES = ['mon-espace', 'mes-videos', 'voir-video', 'player-performance', 'mon-programme', 'calendrier', 'ma-reathle'];
   if (profile.role === 'joueur' && !PLAYER_PAGES.includes(currentPage)) {
     console.warn(`requireAuth: page « ${currentPage} » interdite au rôle joueur, renvoi sur son espace`);
     window.location.replace(homeFor(profile));
@@ -130,7 +130,7 @@ function homeFor(profile) {
   if (!profile?.club_id) return 'onboarding';
   return roleHome(profile.role);
 }
-const roleHome = (role) => ({ joueur: 'mon-espace', lecteur: 'players' }[role] || 'dashboard');
+const roleHome = (role) => ({ joueur: 'mon-espace', lecteur: 'players', reathle: 'reathletisation' }[role] || 'dashboard');
 
 /* Rattache le compte au club si l'administrateur a enregistré son adresse
    e-mail (Mon club → Accès). Sans effet sinon. Renvoie le rôle activé,
@@ -163,9 +163,12 @@ async function logout() {
                 pas de gestion globale du club ou de la bibliothèque vidéo ;
      lecteur : (scout) consulte ses équipes, ou tout le club s'il n'en a
                pas : joueurs, performance, vidéos ; ni séances ni matchs ;
-               n'écrit rien. */
+               n'écrit rien ;
+     reathle : préparateur réathlétisation (lmfc_v80.sql) : tout le club en
+               lecture, ni séances ni matchs ; pose le statut « Blessé »
+               (lmfc_v81.sql). */
 const STAFF_ALL = ['admin', 'coach', 'prepa'];
-const isStaffRole = (role) => STAFF_ALL.includes(role) || ['analyste', 'lecteur'].includes(role);
+const isStaffRole = (role) => STAFF_ALL.includes(role) || ['analyste', 'lecteur', 'reathle'].includes(role);
 const isReader = (role) => role === 'lecteur';
 function canEdit(role) {                       // séances, fiches joueurs, schémas
   return ['admin', 'coach'].includes(role);
@@ -180,7 +183,7 @@ const canManagePlans         = (role) => STAFF_ALL.includes(role) || role === 'a
 const canSeeVideoStats       = (role) => ['admin', 'coach', 'analyste', 'lecteur'].includes(role);
 const canChangePlayerPhoto   = (role) => canEditPlayers(role) || canEditPerformanceData(role);
 
-const ROLE_LABELS = { admin: 'Administrateur', analyste: 'Analyste vidéo', coach: 'Coach', prepa: 'Préparateur physique', lecteur: 'Lecteur', joueur: 'Joueur' };
+const ROLE_LABELS = { admin: 'Administrateur', analyste: 'Analyste vidéo', coach: 'Coach', prepa: 'Préparateur physique', reathle: 'Préparateur réathlétisation', lecteur: 'Lecteur', joueur: 'Joueur' };
 
 /* Photo d'un joueur : RPC set_player_photo (lmfc_v4.sql), seule écriture
    permise au préparateur sur la fiche. Sans la migration : mise à jour

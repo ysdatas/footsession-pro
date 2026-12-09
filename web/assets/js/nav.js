@@ -17,6 +17,7 @@ const READER      = 'lecteur';                     // scout : consultation seule
 const VIDEO_ANALYST = 'analyste';                  // interface coach, avec droits propres aux équipes attribuées
 const COACH_INTERFACE = [...ALL_STAFF, VIDEO_ANALYST];
 const COACH_TOOLS = [...STAFF_ROLES, VIDEO_ANALYST];
+const REHAB = 'reathle';                           // préparateur réathlétisation : joueurs en lecture, statut « Blessé » (lmfc_v80.sql)
 
 /* Paramètres n'est pas une rubrique : on y va par son nom, en bas du
    menu (renderUserMenu). */
@@ -24,7 +25,8 @@ const NAV_ITEMS = [
   { key: 'dashboard',   href: 'dashboard',      label: 'Accueil',           roles: COACH_INTERFACE },
   { key: 'sessions',    href: 'sessions',       label: 'Séances',           roles: COACH_INTERFACE },   // prépa et analyste : selon les droits de lecture
   { key: 'matches',     href: 'matchs',         label: 'Retours de match',  roles: COACH_INTERFACE },
-  { key: 'players',     href: 'players',        label: 'Joueurs',           roles: [...ALL_STAFF, VIDEO_ANALYST, READER] },
+  { key: 'rehab',       href: 'reathletisation', label: 'Réathlé',          roles: ['admin', REHAB] },   // statut « Blessé » (lmfc_v81.sql)
+  { key: 'players',     href: 'players',        label: 'Joueurs',           roles: [...ALL_STAFF, VIDEO_ANALYST, READER, REHAB] },
   { key: 'calendar',    href: 'calendrier',     label: 'Calendrier',        roles: COACH_INTERFACE },   // après les 4 onglets du téléphone (lmfc_v28.sql)
   { key: 'rpe',         href: 'suivi-rpe',      label: 'Suivi RPE',         roles: COACH_INTERFACE },   // ressenti des joueurs (lmfc_v29.sql)
   { key: 'performance', href: 'comparaison',    label: 'Performance',       roles: [...ALL_STAFF, VIDEO_ANALYST, READER] },
@@ -33,14 +35,14 @@ const NAV_ITEMS = [
   { key: 'schemas',     href: 'schemas',        label: 'Bibliothèque de schémas', roles: COACH_TOOLS },   // schémas enregistrés (session-templates.js)
   { key: 'tactical',    href: 'tactical-board', label: 'Tableau tactique',  roles: COACH_TOOLS },
   { key: 'analytics',   href: 'analytics',      label: 'Bilan & Analytics', roles: COACH_TOOLS },
-  { key: 'faq',         href: 'faq',            label: 'FAQ',               roles: [...ALL_STAFF, VIDEO_ANALYST, READER] },
+  { key: 'faq',         href: 'faq',            label: 'FAQ',               roles: [...ALL_STAFF, VIDEO_ANALYST, READER, REHAB] },
   { key: 'club',        href: 'club',           label: 'Mon club',          roles: ['admin'] },
   { key: 'notifications', href: 'notifications', label: 'Notifications',    roles: ['admin'] },   // lmfc_v16.sql
-  { key: 'trash',       href: 'trash',          label: 'Corbeille',         roles: COACH_INTERFACE },
+  { key: 'trash',       href: 'trash',          label: 'Corbeille',         roles: [...COACH_INTERFACE, REHAB] },   // réathlé : ses séances (lmfc_v84.sql)
 ];
 
 /* Pages sans entrée de menu : rubrique qu'elles « allument ». */
-const NAV_PARENT = { 'player': 'players', 'player-performance': 'players', 'session-edit': 'sessions' };
+const NAV_PARENT = { 'player': 'players', 'player-performance': 'players', 'session-edit': 'sessions', 'reathle-seance': 'rehab' };
 
 function currentPageName() {
   return (window.location.pathname.split('/').pop() || '').replace(/\.html$/i, '') || 'index';

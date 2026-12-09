@@ -41,6 +41,7 @@ function renderAttendance() {
             <select class="st-select st-${a.statut}" data-att="${i}" aria-label="Statut de ${escapeHtml(name)}" ${dis}>${statutOptions(a)}</select></div>
           ${a.statut === 'groupe' ? `<p class="st-hint">Noté présent à la séance ${escapeHtml(teamName(Number(a.groupe_team_id)) || 'de ce groupe')} de la même demi-journée, s’il y en a une.</p>` : ''}
           ${a.groupe_de ? `<p class="st-hint">Noté ici depuis sa séance de la même demi-journée (« Groupe ${escapeHtml(teamName(sessionTeamId) || '…')} »).</p>` : ''}
+          ${blesseHint(a)}
         </div>
         ${a.invite && CAN_WRITE ? `<button class="att-remove" type="button" data-remove-guest="${i}" aria-label="Retirer ${escapeHtml(rosterName(a))} de la séance" title="Retirer de la séance">✕</button>` : ''}
         ${a.statut === 'autre' ? `<div class="st-other">
@@ -52,17 +53,6 @@ function renderAttendance() {
   }
   updatePresentCount();
   renderPitch();   // terrain d'effectif (session-pitch.js) : poignées et pions à jour
-}
-
-/* Statuts proposés ; un ancien statut (Retard, Excusé, Malade) reste affiché tel quel. Avec des équipes : « Groupe <équipe> »
-   pour chacune des autres équipes du club (valeur « groupe:12 ») ; « Groupe pro » ne reste que là où il est déjà noté. */
-function statutOptions(a) {
-  const current = a.statut, teams = window.CLUB_TEAMS || [], mine = sessionTeamIds({ team_id: sessionTeamId, other_team_ids: sessionOtherTeams });
-  const list = [...STATUTS.filter(s => !(teams.length && s.key === 'groupe_pro' && current !== 'groupe_pro')), ...STATUTS_ANCIENS.filter(s => s.key === current)];
-  const groups = teams.filter(t => !mine.includes(t.id) || (current === 'groupe' && Number(a.groupe_team_id) === t.id));
-  const opt = (v, l, on) => `<option value="${v}"${on ? ' selected' : ''}>${escapeHtml(l)}</option>`;
-  return list.map(s => opt(s.key, s.label, s.key === current)).join('')
-    + (groups.length ? `<optgroup label="Avec un autre groupe">${groups.map(t => opt(`groupe:${t.id}`, `Groupe ${t.nom}`, current === 'groupe' && Number(a.groupe_team_id) === t.id)).join('')}</optgroup>` : '');
 }
 
 function updatePresentCount() {
@@ -82,6 +72,7 @@ function setStatut(i, value) {
   const a = attendance[i], [statut, team] = String(value).split(':');
   a.statut = statut;
   a.groupe_team_id = statut === 'groupe' ? Number(team) : null;   // « groupe:12 » : Groupe <équipe 12> (lmfc_v73.sql)
+  if (statut !== 'absent') a.auto_blesse = false;   // « Absent » ne remplace pas un « Blessé » d'office (lmfc_v82.sql)
   if (statut === 'autre') a.present = false;   // à cocher si le joueur participe malgré tout
   markDirty();
   renderAttendance();
@@ -258,7 +249,10 @@ const bilanRow = (b) => ({ note: b.note || null, commentaire: (b.commentaire || 
 
 /* À l'ouverture : ce qui est déjà en base. */
 function rememberSavedRoster(attMap) {
-  attendance.forEach(a => { if (attMap.has(a.player_id)) savedAtt.set(a.player_id, JSON.stringify(attRow(a))); });
+  attendance.forEach(a => {
+    a.auto_blesse = !!attMap.get(a.player_id)?.auto_blesse;   // « Blessé » d'office (lmfc_v82.sql)
+    if (attMap.has(a.player_id)) savedAtt.set(a.player_id, JSON.stringify(attRow(a)));
+  });
   bilans.forEach((b, id) => savedBilans.set(id, JSON.stringify(bilanRow(b))));
 }
 
@@ -272,9 +266,10 @@ async function saveAttendance(sid) {
   const changed = attendance.map(a => [a, JSON.stringify(attRow(a))]).filter(([a, json]) => savedAtt.get(a.player_id) !== json);
   if (!changed.length) return;
   const rows = changed.map(([a]) => ({ player_id: a.player_id, session_id: sid, ...attRow(a) }));
-  const { error } = await sb.from('attendance').upsert(rows, { onConflict: 'player_id,session_id' });
+  const { data, error } = await sb.from('attendance').upsert(rows, { onConflict: 'player_id,session_id' }).select('*');
   if (error) throw error;
   changed.forEach(([a, json]) => savedAtt.set(a.player_id, json));
+  blesseKept(data, changed);
 }
 
 /* Bilans : une ligne par joueur noté ou commenté ; une ligne vidée (ou d'un invité retiré) est supprimée. */

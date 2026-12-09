@@ -137,8 +137,9 @@ function closeModal(id) { document.getElementById(id)?.classList.remove('open');
    avant : la 1re phrase en titre, le reste en texte. Suppression, retrait ou
    départ : bouton rouge, et le focus part sur « Annuler ».
    confirmDialog(message, { ok, cancel }) → true / false
-   promptDialog(message, valeur) → texte, ou null si abandonné */
-function askDialog(message, { input = null, ok = '', cancel = 'Annuler' } = {}) {
+   promptDialog(message, valeur) → texte, ou null si abandonné
+   inputAttrs : autres attributs du champ ({ type: 'date', min, max }). */
+function askDialog(message, { input = null, ok = '', cancel = 'Annuler', inputAttrs = {} } = {}) {
   const [p0, ...rest] = String(message).split(/\n\s*\n/);
   const cut = input === null ? p0.search(/\?\s+\S/) : -1;
   const title = cut < 0 ? p0 : p0.slice(0, cut + 1);
@@ -147,7 +148,7 @@ function askDialog(message, { input = null, ok = '', cancel = 'Annuler' } = {}) 
   ok = ok || title.match(/^(supprimer|retirer|désactiver|arrêter|fusionner|envoyer|remplacer|rattacher|réunir|modifier|quitter|tout effacer)/i)?.[0].replace(/^./, c => c.toUpperCase()) || 'Confirmer';
   return new Promise((resolve) => {
     const back = document.activeElement;
-    const field = input === null ? null : el('input', { type: 'text', value: input, 'aria-label': title });
+    const field = input === null ? null : el('input', { type: 'text', value: input, 'aria-label': title, ...inputAttrs });
     const no = el('button', { type: 'button', class: 'btn' }, cancel);
     const yes = el('button', { type: 'button', class: 'btn ' + (danger ? 'btn-danger-fill' : 'btn-primary') }, ok);
     const box = el('div', { class: 'modal-backdrop open dlg', 'data-busy': '' },   // data-busy : le clic sur le voile est géré ici

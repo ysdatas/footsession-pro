@@ -14,7 +14,7 @@ const SR_PDF_COLS = 8;   // séances par tableau de détail au plus (A4 portrait
 const srPdfFr = (x, d = 1) => (x === null || x === undefined ? '—' : fmtPdf(x, d));
 const srPdfGap = (g) => (g === null || g === undefined ? '—' : pdfStr(rpeGapFr(g)));
 const srPdfCount = (list) => { const m = list.filter(s => s.match).length, n = list.length - m; return `${n} séance${n > 1 ? 's' : ''}${m ? `, ${m} match${m > 1 ? 's' : ''}` : ''}`; };
-const srPdfDay = (s) => `${s.date_seance.slice(8, 10)}/${s.date_seance.slice(5, 7)}${s.match ? ' M' : ''}`;
+const srPdfDay = (s) => `${s.date_seance.slice(8, 10)}/${s.date_seance.slice(5, 7)}${s.match ? ' M' : s.rehab ? ' R' : ''}`;
 
 function openSrPdf() {
   if (!SR.sessions.length) return toast('Aucune séance à exporter pour cette équipe.', 'error');
@@ -144,7 +144,7 @@ function srPdfGrid(k, sessions) {
       size: 8,
     });
   }
-  k.text(`Entre parenthèses : RPE attendue de la séance.${sessions.some(s => s.match) ? ' M : match.' : ''}`, { size: 7.4, color: PDF_MUTE });
+  k.text(`Entre parenthèses : RPE attendue de la séance.${sessions.some(s => s.match) ? ' M : match.' : ''}${sessions.some(s => s.rehab) ? ' R : réathlé.' : ''}`, { size: 7.4, color: PDF_MUTE });
 }
 
 function srPdfMissing(k, sessions) {

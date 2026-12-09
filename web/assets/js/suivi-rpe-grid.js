@@ -12,13 +12,14 @@
 function renderSrGrid(body) {
   const head = SR.sessions.map((s, j) => {
     const col = SR.cells.map(row => row[j]), late = col.filter(c => c === 'miss').length, none = late + col.filter(c => c === 'wait').length;
-    const tip = `${s.match ? 'Match – ' : ''}${s.adversaire || s.titre}${none ? ` : ${none} sans réponse${late ? ` (${late} en retard)` : ''}` : ''}`;
+    const tip = `${s.match ? 'Match – ' : ''}${s.adversaire || s.titre}${none ? ` : ${none} sans réponse${late ? ` (${late} en retard)` : ''}` : ''}`, href = srHref(s);
     // Jour en clair, date, heure en or (deux séances le même jour) ; pastille : réponses attendues (or : en retard).
     const [wd, dm] = srShort(s.date_seance).split(' ');
-    return `<th scope="col"><a class="sr-sess${s.match ? ' is-match' : ''}" href="${srHref(s)}" title="${escapeHtml(tip)}">
-      <span class="sr-wd">${escapeHtml(s.match ? 'Match' : wd.replace('.', ''))}</span><span class="sr-dm">${escapeHtml(dm || '')}</span>
+    // Réathlé (lmfc_v84.sql) : « Réat. », lien seulement pour l'admin (srHref).
+    return `<th scope="col"><${href ? `a href="${href}"` : 'span'} class="sr-sess${s.match ? ' is-match' : ''}${s.rehab ? ' is-rehab' : ''}" title="${escapeHtml(tip)}">
+      <span class="sr-wd">${escapeHtml(s.match ? 'Match' : s.rehab ? 'Réat.' : wd.replace('.', ''))}</span><span class="sr-dm">${escapeHtml(dm || '')}</span>
       <span class="sr-hr">${escapeHtml(srHour(s).replace(':', 'h'))}</span>
-      <span class="sr-cnt${late ? ' is-late' : ''}${none ? '' : ' is-zero'}">${none || ''}</span></a></th>`;
+      <span class="sr-cnt${late ? ' is-late' : ''}${none ? '' : ' is-zero'}">${none || ''}</span></${href ? 'a' : 'span'}></th>`;
   }).join('');
   const rows = SR.players.map((p, i) => `<tr><th scope="row">${playerLink(p.id, playerFullName(p))}</th>${SR.cells[i].map((c, j) => {
     const s = SR.sessions[j], label = `${playerFullName(p)}, ${srWhen(s)}`;
@@ -70,7 +71,7 @@ function renderSrSore(body) {
     return;
   }
   const byId = new Map(SR.players.map(p => [p.id, p])), teams = window.CLUB_TEAMS || [];
-  const dayOk = (id, d) => byId.has(id) && SR.sessions.some(s => !s.match && s.date_seance === d && srConcerned(s, byId.get(id)));
+  const dayOk = (id, d) => byId.has(id) && SR.sessions.some(s => !s.match && !s.rehab && s.date_seance === d && srConcerned(s, byId.get(id)));
   const inTeam = (id, d) => byId.get(id)?.team_id === SR.team || dayOk(id, d);
   const name = (id) => teams.find(t => t.id === id)?.nom || 'Sans équipe';
   const rank = (id) => (id === SR.team ? -1 : teams.findIndex(t => t.id === id));
@@ -81,7 +82,7 @@ function renderSrSore(body) {
     `<button type="button" class="sr-chip" data-sore-team="${id ?? ''}" aria-pressed="${id === pick}">${id == null ? 'Toutes les équipes' : escapeHtml(name(id))} <b>${count(id)}</b></button>`).join('')}</div>` : '';
   body.innerHTML = chips + soreHtml({
     players: SR.players.filter(p => keep(p.id)).sort((a, b) => rank(a.team_id) - rank(b.team_id)),   // tri stable : par nom dans chaque équipe
-    days: [...new Set(SR.sessions.filter(x => !x.match).map(x => x.date_seance))],
+    days: [...new Set(SR.sessions.filter(x => !x.match && !x.rehab).map(x => x.date_seance))],
     rows: SR.sore.rows.filter(x => dayOk(x.player_id, x.jour) && keep(x.player_id)),
     alerts: SR.sore.alerts.filter(x => inTeam(x.player_id, x.jour) && keep(x.player_id)),
     tag: (p) => (teams.length && p.team_id !== SR.team ? `<span class="sore-team">${escapeHtml(name(p.team_id))}</span>` : ''),

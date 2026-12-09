@@ -8,6 +8,7 @@
 .k-seance { --k: var(--gold); }
 .k-match { --k: var(--red-ui); }
 .k-evenement { --k: #64B5F6; }
+.k-reathle { --k: var(--text-secondary); }   /* séance de réathlé, joueur (lmfc_v84.sql) */
 
 /* Barre : navigation, vue, types */
 .cal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; }
@@ -180,6 +181,7 @@ p.cal-kind { margin: -6px 0 10px; }
 .cal-strip-dots { display: flex; gap: 3px; min-height: 5px; }
 .cal-strip-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); }
 .cal-strip-dots i.k-match { background: var(--red-ui); }
+.cal-strip-dots i.k-reathle { background: var(--text-secondary); }
 .cal-strip-dots i.is-todo { box-shadow: 0 0 0 2px rgba(var(--gold-rgb), .45); }
 .cal-strip-d:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .cal-cards { display: grid; gap: 12px; min-height: 120px; }
@@ -187,6 +189,7 @@ p.cal-kind { margin: -6px 0 10px; }
   background: var(--bg-card); }
 .cal-card.k-match { border-left-color: var(--red-ui); }
 .cal-card.k-evenement { border-left-color: #64B5F6; }
+.cal-card.k-reathle { border-left-color: var(--text-secondary); }
 .cal-card.is-todo { border-color: rgba(var(--gold-rgb), .45); }
 .cal-card-open { display: grid; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .cal-card-time { color: var(--text-primary); font: 600 var(--fs-md)/1 var(--font-num); }

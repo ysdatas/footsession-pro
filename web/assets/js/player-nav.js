@@ -20,6 +20,10 @@ const PLAYER_NAV = [
   ['mes-videos', 'Mes vidéos', 'Vidéos', 'videos'],
   ['mon-programme', 'Objectifs & préventions', 'Objectifs', 'target'],
 ];
+/* Ma réathlé (lmfc_v84.sql) : dans le menu seulement si le joueur a des séances de réathlé
+   (mémoire de l'appareil, relue une fois par onglet : rehabNavCheck) ; pas dans les onglets du bas. */
+const REHAB_NAV = ['ma-reathle', 'Ma réathlé', 'Réathlé', 'rehab'], REHAB_FLAG = 'lmfc-rehab';
+const rehabNavOn = () => { try { return localStorage.getItem(REHAB_FLAG) === '1'; } catch { return false; } };
 // Icônes : celles du menu du staff (NAV_IC, nav-mobile.js), une seule collection.
 const SIDEBAR_HTML = `
   <button class="sidebar-toggle" id="sidebarToggle" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
@@ -37,14 +41,14 @@ const SIDEBAR_HTML = `
 /* Rubrique du joueur : sa dernière adresse (la lecture d'une vidéo
    compte pour « Mes vidéos »). */
 function playerNavHref(key) {
-  if (!PLAYER_NAV.some(([k]) => k === key)) return null;
+  if (!PLAYER_NAV.some(([k]) => k === key) && key !== REHAB_NAV[0]) return null;
   const pages = key === 'mes-videos' ? ['mes-videos', 'voir-video'] : [key];
   return (pages.includes(PAGE) ? lastUrl(key) : latestUrl(pages)) || key;
 }
 
 const playerSignOut = async () => {
   clearNavMemory();
-  try { sessionStorage.removeItem(PLAYER_CACHE); sessionStorage.removeItem('lmfc-auth'); } catch { /* idem */ }
+  try { sessionStorage.removeItem(PLAYER_CACHE); sessionStorage.removeItem('lmfc-auth'); localStorage.removeItem(REHAB_FLAG); } catch { /* idem */ }
   await sb.auth.signOut();
   window.location.href = '/';
 };
@@ -59,7 +63,7 @@ function renderPlayerShell() {
   const sidebar = document.getElementById('sidebar');
   sidebar.querySelector('.brand')?.setAttribute('href', 'mon-espace');
   sidebar.querySelector('.nav').setAttribute('aria-label', 'Espace joueur');
-  sidebar.querySelector('.nav').innerHTML = PLAYER_NAV.map(([key, long, , icon]) => {
+  sidebar.querySelector('.nav').innerHTML = [...PLAYER_NAV, ...(rehabNavOn() || page === REHAB_NAV[0] ? [REHAB_NAV] : [])].map(([key, long, , icon]) => {
     const on = key === page;
     return `<a class="nav-item${on ? ' active' : ''}" href="${key}" data-mem="${key}"${on ? ' aria-current="page"' : ''}>${navIc(icon)}<span>${long}</span></a>`;
   }).join('');
@@ -135,7 +139,23 @@ async function requirePlayer() {
   window.PLAYER_CLUB = profile?.clubs?.nom || '';
   if (typeof applyClubColor === 'function' && profile?.clubs) applyClubColor(profile.clubs.color);
   setPlayerShellUser(player);
+  rehabNavCheck();
   return player;
+}
+
+/* Une fois par onglet : a-t-il des séances de réathlé (30 derniers jours et à venir) ? Le menu suit. */
+async function rehabNavCheck() {
+  try { if (sessionStorage.getItem(`${REHAB_FLAG}-vu`)) return; sessionStorage.setItem(`${REHAB_FLAG}-vu`, '1'); } catch { return; }
+  const from = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const { data, error } = await sb.rpc('my_rehab_sessions', { p_from: from });
+  if (error) { if (error.code !== 'PGRST202') console.warn('Ma réathlé : séances illisibles', error.message); return; }
+  rehabNavSet(!!data?.length);
+}
+function rehabNavSet(on) {
+  try { if (on) localStorage.setItem(REHAB_FLAG, '1'); else localStorage.removeItem(REHAB_FLAG); } catch { /* sans stockage */ }
+  const nav = document.querySelector('#sidebar .nav'), item = nav?.querySelector(`[data-mem="${REHAB_NAV[0]}"]`);
+  if (on && nav && !item) nav.insertAdjacentHTML('beforeend', `<a class="nav-item" href="${REHAB_NAV[0]}" data-mem="${REHAB_NAV[0]}">${navIc(REHAB_NAV[3])}<span>${REHAB_NAV[1]}</span></a>`);
+  if (!on && item && !item.classList.contains('active')) item.remove();
 }
 
 if (document.body?.dataset.shell === 'player') renderPlayerShell();

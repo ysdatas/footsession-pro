@@ -28,7 +28,7 @@ const srInitials = (p) => `${(p.prenom || '')[0] || ''}${(p.nom || '')[0] || ''}
 
 /* Avis et questions ajoutées des séances ou matchs affichés. Sans la migration, la vue montre le reste. */
 async function loadSrResp() {
-  const occ = SR.sessions.map(srOcc), matchIds = SR.sessions.filter(s => s.match).map(s => s.id);
+  const occ = SR.sessions.filter(s => !s.rehab).map(srOcc), matchIds = SR.sessions.filter(s => s.match).map(s => s.id);
   const [fb, cf, photos] = await Promise.all([
     matchIds.length ? sb.from('match_feedback').select('match_id, player_id, individuel, collectif').in('match_id', matchIds) : { data: [] },
     occ.length ? sb.from('custom_form_responses').select('form_id, form_title_snapshot, player_id, occurrence, questions_snapshot, answers').in('occurrence', occ) : { data: [] },
@@ -53,7 +53,8 @@ async function renderSrResp(body) {
   }
   // Un bloc par jour, dans l'ordre du calendrier (lundi, mardi…), ses séances côte à côte de la plus tôt à la plus tard
   // (SR.sessions est déjà rangé par date et heure) ; la plus récente est choisie tant qu'aucune autre ne l'est.
-  const list = SR.sessions.map((s, j) => ({ s, j, ...srRespCount(j) }));
+  const list = SR.sessions.map((s, j) => ({ s, j, ...srRespCount(j) })).filter(x => !x.s.rehab);   // réathlé : ni questionnaire ni saisie ici
+  if (!list.length) { body.innerHTML = '<div class="empty">Aucune séance d’équipe sur cette période.</div>'; return; }
   const sel = list.find(x => x.s.key === SR.respSel) || list.at(-1);
   SR.respSel = sel.s.key;
   const days = [...new Set(list.map(x => x.s.date_seance))], x0 = body.querySelector('.sr-days')?.scrollLeft;

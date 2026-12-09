@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="assets/css/layout.css">
   <link rel="stylesheet" href="assets/css/players.css">
   <link rel="stylesheet" href="assets/css/excel-import.css">
+  <link rel="stylesheet" href="assets/css/blesse.css">
   <script src="assets/js/theme.js"></script>
 </head>
 <body class="app">
@@ -48,6 +49,9 @@
       <select id="videoFilter" data-remember aria-label="Filtrer par vidéos regardées" class="hidden">
         <option value="">Toutes les vidéos</option><option value="toutes">Tout regardé</option><option value="partiel">Regardé en partie</option>
         <option value="aucune">Rien ouvert</option><option value="reste">Vidéos à regarder</option></select>
+      <!-- Statut « Blessé » (lmfc_v81.sql) : affiché à qui le lit -->
+      <select id="blesseFilter" data-remember aria-label="Filtrer par statut" class="hidden">
+        <option value="">Tous les joueurs</option><option value="blesse">Blessés</option><option value="ok">Non blessés</option></select>
     </div>
 
     <div class="unassigned-bar hidden" id="unassignedBar"></div>
@@ -101,6 +105,7 @@
   <script src="assets/js/excel-match.js"></script>
   <script src="assets/js/player-exterieur.js"></script>   <!-- joueurs extérieurs (lmfc_v54.sql) -->
   <script src="assets/js/remind-ui.js"></script>   <!-- relances (lmfc_v59.sql) -->
+  <script src="assets/js/player-blesse.js"></script>   <!-- statut « Blessé » (lmfc_v81.sql) -->
   <script src="assets/js/player-exists.js"></script>   <!-- joueur déjà dans le club (lmfc_v89.sql) -->
   <script src="assets/js/players-page.js"></script>
 </body>

@@ -27,7 +27,7 @@ function calCardHtml(i) {
       <span class="cal-card-title">${escapeHtml(`${CAL_KINDS[i.kind]} – ${calTitleOf(i)}`)}</span>
       ${sub ? `<span class="cal-card-sub">${escapeHtml(sub)}</span>` : ''}
     </button>
-    ${i.kind !== 'evenement' ? `<button type="button" class="btn cal-card-reply" data-cal-reply="${idx}">Répondre</button>` : ''}
+    ${!['evenement', 'reathle'].includes(i.kind) ? `<button type="button" class="btn cal-card-reply" data-cal-reply="${idx}">Répondre</button>` : ''}
   </article>`;
 }
 

@@ -28,16 +28,17 @@ async function loadAccessExceptions() {
   });
 }
 
-/* Lecteur sans équipe cochée : tout le club. */
-const readsAll = (m) => m.role === 'lecteur' && !(m.team_ids || []).length;
+/* Lecteur sans équipe cochée : tout le club. Réathlé : toujours tout le club (lmfc_v80.sql). */
+const readsAll = (m) => m.role === 'reathle' || (m.role === 'lecteur' && !(m.team_ids || []).length);
 /* Ligne d'un membre : ce qu'il a en plus de ses équipes, et s'il ne voit rien. */
 function accessSummary(m) {
   const ex = accessExceptions.get(m.id) || new Map();
   const opened = [...ex.values()].filter(n => n !== 'aucun').length;
-  const staff = !['admin', 'joueur', 'lecteur'].includes(m.role);   // sans équipe, le lecteur voit tout le club
+  const staff = !['admin', 'joueur', 'lecteur', 'reathle'].includes(m.role);   // sans équipe, le lecteur voit tout le club ; le réathlé toujours
   const hasTeams = (window.CLUB_TEAMS || []).length > 0;
   return {
-    bits: [m.role === 'lecteur' ? (readsAll(m) ? 'Tout le club, en lecture' : 'En lecture') : m.lecture_club && 'Lecture sur toutes les équipes',
+    bits: [m.role === 'reathle' ? 'Tout le club, en lecture'
+      : m.role === 'lecteur' ? (readsAll(m) ? 'Tout le club, en lecture' : 'En lecture') : m.lecture_club && 'Lecture sur toutes les équipes',
       ex.size && `${ex.size} exception${ex.size > 1 ? 's' : ''}`].filter(Boolean),
     none: staff && hasTeams && !(m.team_ids || []).length && !m.lecture_club && !opened,
   };
@@ -45,13 +46,15 @@ function accessSummary(m) {
 
 const AM_HINT = document.querySelector('#accessModal .field-hint').textContent;
 const READER_SCOPE = 'en lecture : joueurs, fiches, performance et vidéos, sans séances ni matchs, et sans rien modifier.';
+const REHAB_SCOPE = 'en lecture : joueurs, fiches, objectifs et préventions, sans séances ni matchs ; il note un joueur « Blessé ».';
 function openAccessPanel(m) {
   accessMember = m;
-  const reader = m.role === 'lecteur';
+  const reader = ['lecteur', 'reathle'].includes(m.role);
   document.getElementById('amTitle').textContent = `Accès de ${m.nom || 'ce membre'}`;
   const teams = (m.team_ids || []).map(teamName).filter(Boolean);
   document.getElementById('amTeams').textContent = reader
-    ? `${teams.length ? `Équipes : ${teams.join(', ')}` : 'Tout le club'}, ${READER_SCOPE}`
+    ? m.role === 'reathle' ? `Tout le club, ${REHAB_SCOPE}`
+    : `${teams.length ? `Équipes : ${teams.join(', ')}` : 'Tout le club'}, ${READER_SCOPE}`
     : teams.length
     ? `Équipes : ${teams.join(', ')} — leurs joueurs, ${m.role === 'prepa' ? 'données physiques modifiables' : 'en modification'}.`
     : 'Aucune équipe cochée : seuls la lecture club et les exceptions ci-dessous lui donnent accès à des joueurs.';
@@ -69,7 +72,7 @@ function openAccessPanel(m) {
 function renderAccessList() {
   const ex = accessExceptions.get(accessMember.id) || new Map();
   // Lecteur : jamais « Modification » ; tout le club : « Aucun » seulement (une ancienne exception reste affichée telle quelle).
-  const niveaux = (niveau) => (accessMember.role === 'lecteur'
+  const niveaux = (niveau) => (['lecteur', 'reathle'].includes(accessMember.role)
     ? ACCESS_NIVEAUX.filter(([v]) => v === 'aucun' || v === niveau || (v === 'lecture' && !readsAll(accessMember))) : ACCESS_NIVEAUX);
   const rows = [...ex].map(([pid, niveau]) => ({ p: roster.find(x => x.id === pid), pid, niveau })).filter(r => r.p)
     .sort((a, b) => playerName(a.p).localeCompare(playerName(b.p), 'fr'));

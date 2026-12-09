@@ -31,6 +31,7 @@ const NAV_IC = {
   key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
   scale: '<path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0zM19 7l-3 7a4 4 0 0 0 6 0z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  rehab: '<path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/>',   // haltère : espace réathlé (lmfc_v81.sql)
 };
 const navIc = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${NAV_IC[k] || NAV_IC.plus}</svg>`;
 

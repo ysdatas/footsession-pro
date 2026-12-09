@@ -145,7 +145,7 @@ async function loadMembers() {
     const self = m.id === myProfile.id;
     // Coach, préparateur, lecteur : rattachés à une ou plusieurs équipes, ils ne voient qu'elles. Lecteur sans équipe : tout le club (lmfc_v39.sql).
     const reader = m.role === 'lecteur';
-    const teamSelect = 'team_ids' in m && teams.length && !['joueur', 'admin'].includes(m.role)
+    const teamSelect = 'team_ids' in m && teams.length && !['joueur', 'admin', 'reathle'].includes(m.role)   // réathlé : tout le club
       ? `<details class="team-multi" data-reader="${reader}">
           <summary title="Équipes dont ce compte voit${reader ? '' : ' et gère'} les joueurs">${escapeHtml(teamsTxt || noTeamsLabel(m.role))}</summary>
           <div class="team-multi-list" role="group" aria-label="Équipes du compte">
@@ -164,7 +164,7 @@ async function loadMembers() {
           </select>
           ${teamSelect}
           ${'responsabilite' in m && m.role !== 'joueur' ? `<select class="resp-select" aria-label="Responsabilité (intitulé, sans droit)">${respOptions(m.responsabilite || '')}</select>` : ''}
-          ${!['joueur', 'admin'].includes(m.role) ? `<button type="button" class="btn btn-sm" data-rights title="${m.role === 'lecteur' ? 'Exceptions par joueur' : 'Lecture sur toutes les équipes, exceptions par joueur'}">Accès</button>` : ''}
+          ${!['joueur', 'admin'].includes(m.role) ? `<button type="button" class="btn btn-sm" data-rights title="${['lecteur', 'reathle'].includes(m.role) ? 'Exceptions par joueur' : 'Lecture sur toutes les équipes, exceptions par joueur'}">Accès</button>` : ''}
           <button type="button" class="btn btn-sm btn-danger" data-remove>Retirer</button>
         </div>`
       : `<span class="badge badge-gold">${self ? 'Vous | ' : ''}${ROLE_LABELS[m.role] || m.role}</span>`;
@@ -198,7 +198,7 @@ function linkOptions(m, linked) {
 /* Membres rangés : le staff (admin, coach, préparateur), les joueurs dont le
    compte attend sa fiche, puis les joueurs par équipe de leur fiche (ordre
    des équipes du club), enfin ceux sans équipe. Ordre alphabétique partout. */
-const ROLE_RANK = { admin: 0, analyste: 1, coach: 2, prepa: 3, lecteur: 4 };
+const ROLE_RANK = { admin: 0, analyste: 1, coach: 2, prepa: 3, reathle: 4, lecteur: 5 };
 const fold = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const byName = (a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' });
 function memberGroups(members, fiche, teams) {
@@ -261,6 +261,7 @@ function renderAccess(pending) {
 // « Donner un accès » : les rôles proches de l'administration sont regroupés.
 const accAdminOption = document.getElementById('accRole').querySelector('option[value="admin"]');
 accAdminOption.before(new Option(ROLE_CHOICES.analyste, 'analyste'));
+accAdminOption.before(new Option(ROLE_CHOICES.reathle, 'reathle'));   // lmfc_v80.sql
 accAdminOption.before(new Option(ROLE_CHOICES.lecteur, 'lecteur'));
 const syncAccessForm = () => syncInviteForm();   // club-invite.js : joueur, périmètre du staff
 

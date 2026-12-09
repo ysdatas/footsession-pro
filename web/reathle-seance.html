@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#131314">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>LMFC Performance — Séance de réathlé</title>
+  <link rel="preload" href="assets/fonts/plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/main.css">
+  <link rel="stylesheet" href="assets/css/layout.css">
+  <link rel="stylesheet" href="assets/css/blesse.css">
+  <link rel="stylesheet" href="assets/css/reathle.css">
+  <script src="assets/js/theme.js"></script>
+</head>
+<body class="app">
+  <button class="sidebar-toggle" id="sidebarToggle" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h14M3 10h14M3 14h14"/></svg></button>
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="dashboard" aria-label="LMFC Performance — accueil"><img class="brand-crest" src="assets/img/lmfc-logo.png" alt="" width="36" height="36"><span class="brand-name">LMFC <span class="brand-pro">Performance</span></span></a>
+    <nav class="nav" aria-label="Menu principal"></nav>
+    <div class="sidebar-user">
+      <div class="avatar" id="uAvatar">…</div>
+      <div class="su-meta"><div class="su-name" id="uName">Chargement…</div><div class="su-role" id="uRole"></div></div>
+      <a class="logout" href="#" id="logoutLink" title="Déconnexion" aria-label="Déconnexion"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H4v14h4M13 14l4-4-4-4M17 10H8"/></svg></a>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="page-head">
+      <div><p class="page-kicker" aria-hidden="true">&nbsp;</p>
+        <h1 id="rsTitle">Séance de réathlé</h1>
+        <p class="subtitle" id="rsSub">Chargement…</p>
+      </div>
+      <a class="btn" href="reathletisation?vue=seances"><span class="arr arr-prev" aria-hidden="true"></span>Toutes les séances</a>
+    </div>
+
+    <form id="rsForm" novalidate>
+      <section class="card rs-card">
+        <h2 class="rs-h">Séance</h2>
+        <div class="field-grid">
+          <div class="field span-6"><label for="rsTitre">Titre</label>
+            <input id="rsTitre" maxlength="120" required placeholder="Réathlé genou – semaine 1"></div>
+          <div class="field span-2 rs-dated"><label for="rsDate">Date</label><input id="rsDate" type="date" required></div>
+          <div class="field span-2 rs-dated"><label for="rsHeure">Heure</label><input id="rsHeure" type="time"></div>
+          <div class="field span-2"><label for="rsDuree">Durée (min)</label><input id="rsDuree" type="number" min="1" max="600" inputmode="numeric"></div>
+          <div class="field span-6"><label for="rsLieu">Lieu</label><input id="rsLieu" maxlength="120" placeholder="Salle de musculation"></div>
+          <div class="field span-6"><label for="rsObjectif">Objectif</label><input id="rsObjectif" maxlength="500" placeholder="Reprise d’appui, renforcement…"></div>
+          <div class="field rs-wide"><label for="rsNotes">Notes du staff</label>
+            <textarea id="rsNotes" rows="2" maxlength="2000" aria-describedby="rsNotesHint"></textarea>
+            <p class="field-hint" id="rsNotesHint">Jamais montrées au joueur.</p></div>
+        </div>
+      </section>
+
+      <section class="card rs-card rs-dated" id="rsPlayersCard">
+        <h2 class="rs-h">Joueurs <span id="rsPlayersN"></span></h2>
+        <input id="rsPlayerSearch" type="search" placeholder="Rechercher un joueur…" aria-label="Rechercher un joueur à qui attribuer la séance">
+        <div id="rsPlayers" class="rs-players" role="group" aria-label="Joueurs à qui la séance est attribuée"><div class="empty">Chargement…</div></div>
+      </section>
+
+      <section class="card rs-card">
+        <h2 class="rs-h">Exercices <span id="rbN"></span></h2>
+        <div id="rbList"></div>
+        <button class="btn" type="button" id="rbAdd">Ajouter un exercice</button>
+      </section>
+
+      <div class="rs-actions-bar" id="rsActions">
+        <button class="btn btn-primary" type="submit" id="rsSave">Enregistrer</button>
+        <button class="btn" type="button" id="rsAsModel">Enregistrer comme modèle</button>
+        <a class="btn hidden" id="rsCopy" href="#">Dupliquer</a>
+        <button class="btn rs-del hidden" type="button" id="rsDelete">Supprimer</button>
+        <p class="rs-status" id="rsStatus" role="status" aria-live="polite"></p>
+      </div>
+    </form>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
+  <script src="assets/js/supabase-client.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/nav-mobile.js"></script>
+  <script src="assets/js/nav.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/player-blesse.js"></script>
+  <script src="assets/js/rehab-view.js"></script>
+  <script src="assets/js/reathle-common.js"></script>
+  <script src="assets/js/reathle-blocks.js"></script>
+  <script src="assets/js/reathle-seance-page.js"></script>
+</body>
+</html>

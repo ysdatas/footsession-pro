@@ -41,7 +41,9 @@ const srShort = (iso) => new Intl.DateTimeFormat('fr-FR', { weekday: 'short', da
 // L'heure, seulement les jours à plusieurs séances : elle seule les distingue alors.
 const srHour = (s) => (SR.sessions.some(x => x.key !== s.key && x.date_seance === s.date_seance) && s.heure?.slice(0, 5)) || '';
 const srWhen = (s) => [srShort(s.date_seance), srHour(s)].filter(Boolean).join(' ');
-const srHref = (s) => (s.match ? `matchs?id=${s.id}` : `session-edit?id=${s.id}`);
+/* Réathlé (lmfc_v84.sql) : l'éditeur pour l'admin, rien pour les autres (la page leur est fermée). */
+const srHref = (s) => (s.rehab ? (window.CURRENT_PROFILE?.role === 'admin' ? `reathle-seance?id=${s.id}` : '')
+  : s.match ? `matchs?id=${s.id}` : `session-edit?id=${s.id}`);
 /* Un match en colonne : durée = la plus longue de la feuille, sinon 90 min (charge sans minutes jouées). */
 const srMatch = (m) => ({ id: m.id, key: `m${m.id}`, match: true, titre: `Match – ${m.adversaire}`, adversaire: m.adversaire, date_seance: m.date_match, heure: m.heure,
   team_id: m.team_id, sheet: m.match_players, duree_min: Math.max(0, ...m.match_players.map(r => r.minutes || 0)) || 90 });
@@ -182,7 +184,9 @@ async function loadSr(force = false) {
     const ids = s.data.map(x => x.id);
     const days = [...new Set(s.data.map(x => x.date_seance))];
     // Matchs : les n derniers joués, ou ceux de la période.
-    const [m, [a, o, r, so, al]] = await Promise.all([!isMatch ? none : byTeam(sb.from('matches').select('id, adversaire, date_match, heure, team_id, match_players(player_id, statut, minutes), match_rpe(player_id, rpe, corrige_par)'), SR.team)
+    // Séances de réathlé (suivi-rpe-cells.js) : de la plus ancienne séance affichée (ou du début de la période) à la fin.
+    const rhFrom = SR.period?.from || [...days].sort()[0] || srDays(srToday(), -27);
+    const [m, [a, o, r, so, al], rh] = await Promise.all([!isMatch ? none : byTeam(sb.from('matches').select('id, adversaire, date_match, heure, team_id, match_players(player_id, statut, minutes), match_rpe(player_id, rpe, corrige_par)'), SR.team)
       .lte('date_match', to).gte('date_match', SR.period?.from || '1900-01-01')
       .order('date_match', { ascending: false }).limit(SR.period ? 200 : SR.n),
     ids.length ? Promise.all([
@@ -191,20 +195,21 @@ async function loadSr(force = false) {
       sb.from('session_rpe').select('session_id, player_id, rpe, corrige_par').in('session_id', ids),
       sb.from('player_soreness').select('player_id, jour, niveau, muscles').in('jour', days),   // lmfc_v35.sql
       sb.from('soreness_alerts').select('id, player_id, jour, muscles').is('vu_at', null).order('jour', { ascending: false }),
-    ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }]]);
+    ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }], isMatch ? [] : srRehabLoad(rhFrom, to)]);
     if (a.error || r.error) throw a.error || r.error;
     if (m.error) throw m.error;
     const matches = m.data || [];
     if (seq !== SR.seq) return;   // une autre équipe a été choisie entre-temps
     // Du plus ancien au plus récent, comme l'évolution du joueur ; travail prévu = temps de travail des procédés.
-    SR.sessions = [...s.data.map(x => ({ ...x, key: x.id, travail: sessionWorkMin(x.procedures) })), ...matches.map(srMatch)]
+    const rehab = srRehabCols(rh, p.data);
+    SR.sessions = [...s.data.map(x => ({ ...x, key: x.id, travail: sessionWorkMin(x.procedures) })), ...matches.map(srMatch), ...rehab.cols]
       .sort((x, y) => x.date_seance.localeCompare(y.date_seance) || (x.heure || '').localeCompare(y.heure || ''));
     SR.att = new Map(a.data.map(x => [srKey(x.session_id, x.player_id), x]));
     // Autres séances de la demi-journée ; sans lmfc_v61.sql, rien : la grille reste comme avant.
     if (o.error && o.error.code !== 'PGRST202') console.warn('RPE : demi-journée illisible', o.error.message);
     SR.others = new Map();
     (o.data || []).forEach(x => { const k = srKey(x.session_id, x.player_id); SR.others.set(k, [...(SR.others.get(k) || []), x]); });
-    SR.rpe = new Map([...r.data.map(x => [srKey(x.session_id, x.player_id), x]), ...matches.flatMap(x => x.match_rpe.map(y => [srKey(`m${x.id}`, y.player_id), y]))]);
+    SR.rpe = new Map([...r.data.map(x => [srKey(x.session_id, x.player_id), x]), ...matches.flatMap(x => x.match_rpe.map(y => [srKey(`m${x.id}`, y.player_id), y])), ...rehab.rpe]);
     // Courbatures : sans lmfc_v35.sql, la vue le dit ; le reste de la page marche.
     SR.sore = { rows: so.data || [], alerts: al.data || [], error: so.error || al.error || null };
     if (SR.sore.error) console.warn('Courbatures indisponibles', SR.sore.error);
@@ -222,42 +227,6 @@ async function loadSr(force = false) {
     body.innerHTML = `<div class="empty text-danger">${escapeHtml(['42P01', 'PGRST205'].includes(e?.code)
       ? 'Le RPE n’est pas encore installé : passez lmfc_v29.sql dans Supabase.' : e?.message || String(e))}</div>`;
   }
-}
-
-/* La séance concerne-t-elle ce joueur ? Chacun dans sa catégorie : son équipe, une invitation ou une réponse ; un joueur
-   d'une autre équipe qui « joue aussi en » seulement s'il est noté présent à la séance (présent, retard…). L'« absent »
-   de départ que la feuille de présence enregistre pour tout l'effectif ne le lie pas : sans cela il apparaissait à chaque
-   séance de l'autre équipe (« en Espoirs · 6 » l'après-midi alors qu'il n'avait fait que le matin avec elle).
-   Un match : la feuille décide dès qu'elle existe, comme player_match_rpe_ok (lmfc_v38.sql). */
-function srConcerned(s, p) {
-  const att = SR.att.get(srKey(s.key, p.id));
-  if (SR.rpe.has(srKey(s.key, p.id)) || att?.invite) return true;
-  if (att?.statut === 'non_concerne') return false;   // retiré de cette séance (lmfc_v30.sql)
-  if (s.sheet?.length) return rpeOnSheet(s.sheet, p.id);
-  if (!(window.CLUB_TEAMS || []).length) return true;
-  const ids = sessionTeamIds(s);   // associées : lmfc_v51.sql ; extérieur : lmfc_v54.sql
-  return !p.exterieur && (ids.includes(p.team_id) || (!!att && rpeExpected(att) && ids.some(t => (p.other_team_ids || []).includes(t))));
-}
-
-/* Un seul RPE par demi-journée (lmfc_v71.sql) : sa réponse donnée à une autre séance de la même demi-journée
-   (case grise « N2 », jamais « en attente ») ; s'il a aussi répondu ici, les doublons d'avant. */
-const srOthers = (s, p) => (s.match ? [] : (SR.others.get(srKey(s.key, p.id)) || []).filter(x => x.other_rpe != null));
-/* Noté « Groupe Espoirs » à cette séance (lmfc_v73.sql) : même case grise, sans valeur tant qu'il n'a pas répondu là-bas. */
-const srGroupe = (s, p) => { const a = SR.att.get(srKey(s.key, p.id));
-  return a?.statut === 'groupe' ? { other_team: teamName(Number(a.groupe_team_id)) || 'autre groupe', other_label: statutLabel(a), other_rpe: null } : null; };
-const srAway = (s, p) => (SR.rpe.has(srKey(s.key, p.id)) ? null : srOthers(s, p)[0] || srGroupe(s, p));
-const srDups = (s, p) => (SR.rpe.has(srKey(s.key, p.id)) ? srOthers(s, p) : []);
-const srAwayTeam = (w) => w.other_team || w.other_label || 'autre équipe';
-
-/* État d'une case : { v, staff, dup } réponse ; 'miss' attendue et absente ; 'wait' attendue, délai pas fini ; 'abs' absence enregistrée ;
-   'away' attendu ici mais noté à une autre séance de la demi-journée ; null pas concerné (rien, même s'il a répondu ailleurs). */
-function srCell(s, p) {
-  const r = SR.rpe.get(srKey(s.key, p.id));
-  if (r) return { v: r.rpe, staff: !!r.corrige_par, min: s.sheet?.find(x => x.player_id === p.id)?.minutes, dup: srDups(s, p).length > 0 };   // min : charge d'un match
-  if (!srConcerned(s, p)) return null;
-  if (srAway(s, p)) return 'away';
-  if (!rpeExpected(SR.att.get(srKey(s.key, p.id)))) return 'abs';
-  return rpeOpen(s.date_seance) ? 'wait' : 'miss';   // le joueur peut encore répondre (rpe.js)
 }
 
 function renderSr() {
@@ -294,6 +263,7 @@ async function srClick(e) {
   const b = e.target.closest('[data-sr]');
   if (!b) return;
   const [j, i] = b.dataset.sr.split(':').map(Number), s = SR.sessions[j], p = SR.players[i];
+  if (s.rehab) return toast('Séance de réathlé : la RPE est notée par le joueur, dans Ma réathlé.');
   // Même demi-journée ailleurs : enregistrer ici y retire l'autre réponse (rpe_set, lmfc_v61.sql).
   const elsewhere = srDups(s, p).length ? srDups(s, p) : srOthers(s, p).slice(0, 1);
   const note = elsewhere.length ? `Un seul RPE par demi-journée : ${elsewhere.map(x => `${x.other_label}${x.other_rpe != null ? ` (${x.other_rpe})` : ''}`).join(', ')}${

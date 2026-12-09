@@ -933,6 +933,7 @@ async function loadPage() {
   attach.onclick = async () => { const to = await attachExterieur(player); if (to) location.href = `player-performance?id=${to}`; };
   if (ctxProfile.role === 'joueur') { setPlayerShellUser(player); applyPlayerVisibility(); }
   else setupVisibilityToggles();
+  mountBlesse(document.getElementById('playerBlesse'), player, level, ctxProfile.role);   // player-blesse.js (lmfc_v81.sql)
   renderRpeTrend(player.id);   // RPE après les séances (rpe.js) : le joueur et le staff qui le suit
   // Staff qui suit le RPE : toutes les réponses du joueur, journée par journée (Suivi RPE, vue Historique).
   const hist = document.getElementById('btnRpeHist');

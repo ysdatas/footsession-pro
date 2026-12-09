@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="assets/css/video-import.css">
   <link rel="stylesheet" href="assets/css/gps.css">
   <link rel="stylesheet" href="assets/css/matches.css">
+  <link rel="stylesheet" href="assets/css/blesse.css">
   <script src="assets/js/theme.js"></script>
 </head>
 <body class="app fp-fm-page">
@@ -62,6 +63,7 @@
             <span class="eyebrow hero-kicker" id="perfKicker">Fiche joueur</span>
             <button class="btn btn-sm btn-ghost hidden perf-staff-only" id="btnEditPlayer" type="button">Modifier</button>
             <button class="btn btn-sm btn-ghost hidden" id="btnAttachExt" type="button" title="Il a déjà une fiche au club : tout son historique y passe">Rattacher à une fiche du club…</button>
+            <span class="perf-blesse" id="playerBlesse"></span>   <!-- statut « Blessé » (lmfc_v81.sql), en fin de ligne : les boutons ne bougent pas -->
           </div>
           <h1 id="playerName">Chargement…</h1>
           <p id="playerMeta" class="subtitle">—</p>
@@ -458,6 +460,7 @@
   <script src="assets/js/match-history.js"></script>
   <script src="assets/js/player-exterieur.js"></script>   <!-- joueurs extérieurs (lmfc_v54.sql) -->
   <script src="assets/js/perf-measure-edit.js"></script>   <!-- modifier / supprimer une mesure -->
+  <script src="assets/js/player-blesse.js"></script>   <!-- statut « Blessé » (lmfc_v81.sql) -->
   <script src="assets/js/player-performance-page.js"></script>
   <script src="assets/js/excel-import.js"></script>
   <script src="assets/js/excel-match.js"></script>

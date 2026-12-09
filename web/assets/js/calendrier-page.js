@@ -15,7 +15,7 @@
    Dépend de calendar-utils.js, calendar-edit.js, nav.js, auth.js, player-nav.js (joueur).
    ============================================================ */
 
-const CAL_KINDS = { seance: 'Séance', match: 'Match', evenement: 'Événement' };
+const CAL_KINDS = { seance: 'Séance', match: 'Match', evenement: 'Événement', reathle: 'Réathlé' };   // réathlé : joueur seulement (lmfc_v84.sql)
 const CAL_LIEUX = { domicile: 'Domicile', exterieur: 'Extérieur', neutre: 'Terrain neutre' };
 const CAL_MEMO = 'lmfc-calendar';
 const CAL = { view: 'month', anchor: calToday(), day: calToday(), kinds: new Set(Object.keys(CAL_KINDS)),
@@ -73,11 +73,14 @@ async function fetchItems(from, to) {
     // À remplir (player-todo.js), lu une fois : chaque séance ou match porte ses questionnaires,
     // et sa carte son bouton « Répondre » (calendar-player.js).
     CAL.todoP ||= ptLoad().catch(e => { console.error('Calendrier : questionnaires à remplir illisibles', e); return { items: [], rpe: [] }; });
-    const [{ data, error }, todo] = await Promise.all([sb.rpc('my_calendar', { p_from: from, p_to: to }), CAL.todoP]);
+    const [{ data, error }, todo, rh] = await Promise.all([sb.rpc('my_calendar', { p_from: from, p_to: to }), CAL.todoP,
+      sb.rpc('my_rehab_sessions', { p_from: from, p_to: to })]);   // séances de réathlé (lmfc_v84.sql) : ouvrent Ma réathlé
     if (error) throw error;
+    if (rh.error && rh.error.code !== 'PGRST202') console.warn('Calendrier : séances de réathlé illisibles', rh.error.message);
     const forEv = (kind, id) => todo.items.filter(t => t.kind === kind && Number(t.id) === Number(id));
     return (data || []).map(r => ({ kind: r.kind, id: r.id, date: r.date_cal, heure: hhmm(r.heure), titre: r.titre,
-      team_id: r.team_id, lieu: r.lieu, stade: r.stade, score: score(r), notes: r.notes, todo: forEv(r.kind, r.id) }));
+      team_id: r.team_id, lieu: r.lieu, stade: r.stade, score: score(r), notes: r.notes, todo: forEv(r.kind, r.id) }))
+      .concat((rh.data || []).map(r => ({ kind: 'reathle', id: r.id, date: r.date_seance, heure: hhmm(r.heure), titre: r.titre, lieu: r.lieu, todo: [] })));
   }
   const [s, m, e] = await Promise.all([
     bySessionTeam(sb.from('sessions').select('id, titre, date_seance, heure, team_id, other_team_ids, serie_id, lieu, duree_min, created_by'))
@@ -188,6 +191,7 @@ function renderCal() {
 /* ---------- Ouvrir un élément ---------- */
 function openCalItem(i) {
   if (!i) return;
+  if (i.kind === 'reathle') { location.href = `ma-reathle#s${i.id}`; return; }
   // Un clic calendrier affiche toujours le résumé d'une séance ou d'un match.
   if (i.kind !== 'evenement' && !CAL.asPlayer) return openCalSummary(i);
   if (canEditTeamContent(CAL.profile.role) && i.kind === 'evenement') return openCalEdit(i);

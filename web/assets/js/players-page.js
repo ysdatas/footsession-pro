@@ -63,6 +63,7 @@ const pickPlayers = { on: false, ids: new Set(), anchor: null };
   document.getElementById('searchPlayer').addEventListener('input', renderGrid);
   document.getElementById('posteFilter').addEventListener('change', renderGrid);
   document.getElementById('videoFilter').addEventListener('change', renderGrid);
+  document.getElementById('blesseFilter').addEventListener('change', renderGrid);
   // Relance « vidéos à regarder » (remind-ui.js, lmfc_v59.sql) : les joueurs affichés qui ne les ont pas toutes regardées.
   document.getElementById('btnRemindVideos').addEventListener('click', () => {
     const late = shownPlayers().filter(p => p.watch && p.watch.vues < p.watch.videos);
@@ -91,12 +92,13 @@ async function loadGrid() {
     // Joueurs, mesures et niveaux d'accès en une vague (avant : les joueurs d'abord).
     // La base ne renvoie que les mesures des joueurs permis ; seules celles des
     // joueurs affichés servent (latestMeasures, par joueur).
-    const [pRes, mRes, lRes, wRes] = await Promise.all([
+    const [pRes, mRes, lRes, wRes, blesses] = await Promise.all([
       byPlayerTeam(sb.from('players').select('*').order('nom')),
       sb.from('player_physical_measurements').select('player_id, season_key, month_label, measured_at, height_cm, weight_kg'),
       CAN_EDIT_PLAYERS ? sb.rpc('my_player_levels') : Promise.resolve({ data: [] }),
       // Vidéos regardées (lmfc_v58.sql) : mêmes droits que le suivi des lectures.
       ['admin', 'coach', 'analyste', 'lecteur'].includes(myProfile.role) ? sb.rpc('video_watch_summary') : Promise.resolve({ data: null }),
+      myProfile.role === 'lecteur' ? Promise.resolve(new Map()) : loadBlesses(),   // statut « Blessé » (lmfc_v81.sql), jamais au lecteur
     ]);
     if (pRes.error) throw pRes.error;
     const players = pRes.data || [];
@@ -110,7 +112,8 @@ async function loadGrid() {
     const watch = new Map((wRes.data || []).map(w => [Number(w.player_id), w]));
     document.getElementById('videoFilter').classList.toggle('hidden', !wRes.data);
     document.getElementById('btnRemindVideos').classList.toggle('hidden', !wRes.data || !['admin', 'coach', 'analyste'].includes(myProfile.role));
-    playersCache = players.map(p => ({ ...p, photo_url: photos.get(p.photo_path) || null, ...last.get(p.id), watch: watch.get(p.id) || null }));
+    playersCache = players.map(p => ({ ...p, photo_url: photos.get(p.photo_path) || null, ...last.get(p.id), watch: watch.get(p.id) || null, blesse: blesses.get(p.id) || null }));
+    document.getElementById('blesseFilter').classList.toggle('hidden', myProfile.role === 'lecteur' || blesseMissing);
 
     fillPosteFilter();
     renderUnassigned();
@@ -166,7 +169,9 @@ function setPickPlayers(on) {
 function shownPlayers() {
   const q = normalizeName(document.getElementById('searchPlayer').value);
   const poste = document.getElementById('posteFilter').value, vid = document.getElementById('videoFilter').value;
-  return playersCache.filter(p => (!q || normalizeName(fullName(p)).includes(q)) && (!poste || (p.poste || '').trim() === poste) && watchMatch(p.watch, vid));
+  const bl = document.getElementById('blesseFilter').value;
+  return playersCache.filter(p => (!q || normalizeName(fullName(p)).includes(q)) && (!poste || (p.poste || '').trim() === poste) && watchMatch(p.watch, vid)
+    && (!bl || (bl === 'blesse') === !!p.blesse));
 }
 /* Filtre « vidéos » : w = résumé du joueur (video_watch_summary) ; sans vidéo envoyée, seul « Toutes » le montre. */
 function watchMatch(w, f) {
@@ -290,7 +295,7 @@ function playerRow(p) {
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></span>` : '';
   return `<a class="player-row${canWritePlayer(p.id) ? ' can-edit' : ''}" href="player-performance?id=${p.id}" data-id="${p.id}" draggable="${canDragLines() && !p.exterieur}">
     ${photo}
-    <span class="pr-name"><strong>${escapeHtml(fullName(p))}</strong>${team ? `<small>${escapeHtml(team)}</small>` : ''}</span>
+    <span class="pr-name"><strong>${escapeHtml(fullName(p))}</strong>${team ? `<small>${escapeHtml(team)}</small>` : ''}${p.blesse ? `<small class="blesse-on">${escapeHtml(blesseLabel(p.blesse))}</small>` : ''}</span>
     <span class="pr-data">${data}</span>
     ${edit}
     <svg class="pr-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
@@ -306,7 +311,7 @@ function renderGrid() {
   }
   const q = normalizeName(document.getElementById('searchPlayer').value);
   const poste = document.getElementById('posteFilter').value;
-  const filtering = !!(q || poste || document.getElementById('videoFilter').value);
+  const filtering = !!(q || poste || document.getElementById('videoFilter').value || document.getElementById('blesseFilter').value);
   const shown = shownPlayers();
   if (!shown.length) {
     wrap.innerHTML = '<div class="empty">Aucun joueur ne correspond à cette recherche.</div>';

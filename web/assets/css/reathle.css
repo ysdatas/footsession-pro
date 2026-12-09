@@ -1,0 +1,71 @@
+/* Séances de réathlé (lmfc_v84.sql) : page Réathlé (onglet Séances), éditeur
+   reathle-seance, page joueur Ma réathlé. Sobre : texte, liserés, aucune pastille ;
+   l'or pour la séance du jour et le survol, le rouge seulement au survol de « Supprimer ». */
+
+.rehab-tabs { margin: 0 0 16px; }
+
+/* Liste du mois et modèles */
+.rs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.rs-month { display: flex; align-items: center; gap: 10px; }
+.rs-month strong { min-width: 9.5em; text-align: center; font-weight: 500; }
+.rs-h { font-size: var(--fs-lg); font-weight: 500; margin: 24px 0 8px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.rs-h span { color: var(--text-secondary); font-size: var(--fs-sm); font-weight: 400; }
+.rs-card .rs-h { margin-top: 0; }
+.rs-table tbody tr:nth-child(even) { background: rgba(255, 255, 255, .02); }
+.rs-table tbody tr.is-today { box-shadow: inset 2px 0 0 var(--gold); }
+.rs-table tbody tr:hover { box-shadow: inset 2px 0 0 var(--gold); }
+.rs-when { white-space: nowrap; font-family: var(--font-num); }
+.rs-when small { display: block; color: var(--text-secondary); }
+.rs-num { font-family: var(--font-num); white-space: nowrap; }
+.rs-title { color: var(--text-primary); text-decoration: none; font-weight: 500; }
+a.rs-title:hover { color: var(--gold); }
+.rs-actions { white-space: nowrap; text-align: right; }
+.rs-actions .btn + .btn { margin-left: 6px; }
+.rs-del:hover { color: var(--red-ui); border-color: var(--red-ui); }
+
+/* Éditeur */
+.rs-card { margin-bottom: 16px; }
+.field-grid > .rs-wide { grid-column: 1 / -1; }
+#rsPlayerSearch { max-width: 360px; margin-bottom: 10px; }
+.rs-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 16px; max-height: 340px; overflow-y: auto; }
+.rs-player { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: baseline; padding: 6px 8px; border-radius: var(--radius-sm); cursor: pointer; }
+.rs-player:hover { background: var(--bg-hover); }
+.rs-player input { margin: 0; accent-color: var(--gold); }
+.rs-player.is-on .rs-player-name { color: var(--text-primary); font-weight: 500; }
+.rs-player-name { color: var(--text-secondary); }
+.rs-player small { grid-column: 2; }
+.rs-answer { color: var(--text-primary); font-family: var(--font-num); }
+.rs-player:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 1px; }
+.rb-block { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 14px 12px; margin: 0 0 12px; }
+.rb-block legend { padding: 0 6px; color: var(--text-secondary); font-size: var(--fs-sm); }
+.rb-tools { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; }
+.rs-actions-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 32px; }
+.rs-status { margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); }
+
+/* Exercices d'une séance (staff et joueur) */
+.rh-blocks { margin: 0; padding-left: 1.4em; display: grid; gap: 10px; }
+.rh-blocks li::marker { color: var(--text-secondary); font-family: var(--font-num); }
+.rh-blocks strong { font-weight: 500; }
+.rh-dose { display: block; color: var(--gold-light, var(--gold)); font-family: var(--font-num); font-size: var(--fs-sm); margin-top: 2px; }
+.rh-blocks p { margin: 4px 0 0; color: var(--text-secondary); white-space: pre-line; }
+
+/* Ma réathlé (joueur) */
+.mr-list { display: grid; gap: 12px; }
+.mr-card { scroll-margin-top: 80px; }
+.mr-card.is-today { box-shadow: inset 2px 0 0 var(--gold); }
+.mr-card:target { outline: 1px solid var(--gold); }
+.mr-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; margin-bottom: 8px; }
+.mr-head h3 { margin: 0; font-size: var(--fs-lg); font-weight: 500; }
+.mr-when { color: var(--text-secondary); font-family: var(--font-num); font-size: var(--fs-sm); }
+.mr-goal { margin: 0 0 10px; color: var(--text-secondary); }
+.mr-done { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.mr-done-state { margin: 0 0 8px; color: var(--text-primary); }
+.mr-scale { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin: 8px 0; }
+.mr-scale button { padding: 8px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; color: var(--text-primary);
+  font-family: var(--font-num); cursor: pointer; }
+.mr-scale button:hover { border-color: var(--rpe); }
+.mr-scale button[aria-pressed="true"] { background: color-mix(in srgb, var(--rpe) 28%, var(--bg-card)); border-color: var(--rpe); }
+.mr-scale-label { min-height: 1.3em; margin: 0 0 8px; color: var(--text-secondary); font-size: var(--fs-sm); }
+.mr-done textarea { width: 100%; }
+.mr-done .btn + .btn { margin-left: 6px; }
+.mr-past { margin-top: 24px; }

@@ -10,7 +10,7 @@
 
 const srInt = (x) => (x === null || x === undefined ? '—' : Math.round(x).toLocaleString('fr-FR'));
 const srPct = (x) => (x === null ? '' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(Math.round(x * 100))} %`);
-const srDay = (s) => `${s.date_seance.slice(8, 10)}/${s.date_seance.slice(5, 7)}${s.match ? ' M' : ''}`;   // axe des graphiques : court, sans rotation
+const srDay = (s) => `${s.date_seance.slice(8, 10)}/${s.date_seance.slice(5, 7)}${s.match ? ' M' : s.rehab ? ' R' : ''}`;   // axe des graphiques : court, sans rotation
 const srKpi = (num, label) => `<div class="card kpi"><div class="kpi-num">${num}</div><div class="kpi-label">${label}</div></div>`;
 const srGap = (g) => (g === null || g === undefined ? '—' : `<span class="sr-gap">${rpeGapFr(g)}</span>`);
 const srChip = (avg) => (avg === null ? '—' : `<span class="sr-chip" style="--rpe:${rpeColor(avg)}">${rpeFr(avg)}</span>`);
@@ -19,7 +19,7 @@ function renderSrDash(body, sessions, players, cells) {
   const st = rpeSummary(sessions, cells), t = st.total;
   const ranked = players.map((p, i) => ({ p, ...st.perPlayer[i] })).filter(x => x.n).sort((a, b) => b.avg - a.avg);
   const rows = sessions.map((s, j) => ({ s, ...st.perSession[j] })).reverse();   // la plus récente en haut
-  const mNote = sessions.some(s => s.match) ? ' – M : match' : '';
+  const mNote = `${sessions.some(s => s.match) ? ' – M : match' : ''}${sessions.some(s => s.rehab) ? ' – R : réathlé' : ''}`;
   swapKeepView(body, `
     <div class="kpi-grid kpi-band sr-kpis">
       ${srKpi(t.avg === null ? '—' : rpeFr(t.avg), 'RPE moyen')}
@@ -43,7 +43,7 @@ function renderSrDash(body, sessions, players, cells) {
           <th scope="col">RPE attendue</th><th scope="col">RPE moyen</th><th scope="col">Écart RPE</th>
           <th scope="col">Charge ressentie</th><th scope="col">Variation</th><th scope="col">Réponses</th></tr></thead>
         <tbody>${rows.map(r => `<tr>
-          <th scope="row"><a href="${srHref(r.s)}"><span class="sr-date">${srWhen(r.s)}</span> ${escapeHtml(r.s.titre)}</a></th>
+          <th scope="row">${srHref(r.s) ? `<a href="${srHref(r.s)}">` : '<span>'}<span class="sr-date">${srWhen(r.s)}</span> ${escapeHtml(r.s.titre)}${srHref(r.s) ? '</a>' : '</span>'}</th>
           <td>${r.duree ? `${fmtMin(r.duree)} min` : '—'}</td><td>${r.travail ? `${fmtMin(r.travail)} min` : '—'}</td>
           <td>${r.expected ?? '—'}</td><td>${srChip(r.avg)}</td><td>${srGap(r.gap)}</td><td>${r.load === null ? '—' : `${srInt(r.load)} UA`}</td>
           <td class="${r.delta > 0 ? 'sr-up' : r.delta < 0 ? 'sr-down' : ''}">${srPct(r.delta) || '—'}</td>

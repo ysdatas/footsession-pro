@@ -184,6 +184,32 @@ const statutLabel = (a) => (a.statut === 'autre' ? (a.statut_libre || '').trim()
 /* Ancienne présence (sans statut) : présent ou absent. */
 const statutOf = (row) => row?.statut || (row?.present ? 'present' : 'absent');
 
+/* Statuts proposés ; un ancien statut (Retard, Excusé, Malade) reste affiché tel quel. Avec des équipes : « Groupe <équipe> »
+   pour chacune des autres équipes du club (valeur « groupe:12 ») ; « Groupe pro » ne reste que là où il est déjà noté. */
+function statutOptions(a) {   // sessionTeamIds, sessionTeamId, sessionOtherTeams : page séance
+  const current = a.statut, teams = window.CLUB_TEAMS || [], mine = sessionTeamIds({ team_id: sessionTeamId, other_team_ids: sessionOtherTeams });
+  const list = [...STATUTS.filter(s => !(teams.length && s.key === 'groupe_pro' && current !== 'groupe_pro')), ...STATUTS_ANCIENS.filter(s => s.key === current)];
+  const groups = teams.filter(t => !mine.includes(t.id) || (current === 'groupe' && Number(a.groupe_team_id) === t.id));
+  const opt = (v, l, on) => `<option value="${v}"${on ? ' selected' : ''}>${escapeHtml(l)}</option>`;
+  return list.map(s => opt(s.key, s.label, s.key === current)).join('')
+    + (groups.length ? `<optgroup label="Avec un autre groupe">${groups.map(t => opt(`groupe:${t.id}`, `Groupe ${t.nom}`, current === 'groupe' && Number(a.groupe_team_id) === t.id)).join('')}</optgroup>` : '');
+}
+
+/* « Blessé » d'office (lmfc_v82.sql) : la base l'a écrit, statut « Blessé » posé sur sa fiche. */
+const blesseHint = (a) => (a.auto_blesse && a.statut === 'blesse'
+  ? '<p class="st-hint">Blessé d’office : statut « Blessé » posé sur sa fiche. Un autre statut que « Absent » le remplace ici.</p>' : '');
+
+/* « Absent » envoyé sur un « Blessé » d'office (nouvelle séance, joueur noté blessé
+   pendant l'édition) : la base le garde (lmfc_v82.sql), la feuille le reprend
+   (attRow, savedAtt, renderAttendance : session-roster.js). */
+function blesseKept(data, changed) {
+  const sent = new Map(changed.map(([a, json]) => [a.player_id, [a, json]]));
+  const kept = (data || []).filter(r => r.auto_blesse && r.statut === 'blesse').map(r => sent.get(Number(r.player_id)))
+    .filter(x => x && x[0].statut !== 'blesse' && JSON.stringify(attRow(x[0])) === x[1]).map(([a]) => a);   // pas retouché pendant l'envoi
+  kept.forEach(a => { Object.assign(a, { statut: 'blesse', auto_blesse: true, present: false }); savedAtt.set(a.player_id, JSON.stringify(attRow(a))); });
+  if (kept.length) { renderAttendance(); renderRosterDependents(); }
+}
+
 const BILAN_NOTES = [
   { key: 'plus',  sign: '+', label: 'Positif' },
   { key: 'egal',  sign: '=', label: 'Normal' },

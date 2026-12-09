@@ -23,12 +23,13 @@ const RESPONSABILITES = {
   entraineur_adjoint: ['Entraîneur adjoint', 'coach', false],
   preparateur: ['Préparateur physique', 'prepa', false],
   analyste: ['Analyste vidéo', 'analyste', false],
+  reathletiseur: ['Préparateur réathlétisation', 'reathle', false],
   scout: ['Scout', 'lecteur', false],
 };
 const respLabel = (k) => RESPONSABILITES[k]?.[0] || '';
 const respOptions = (selected = '') => `<option value="">Responsabilité…</option>${Object.entries(RESPONSABILITES)
   .map(([k, [label]]) => `<option value="${k}"${k === selected ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('')}`;
-const needsScope = (role) => !['admin', 'joueur'].includes(role);
+const needsScope = (role) => !['admin', 'joueur', 'reathle'].includes(role);   // réathlé : tout le club en lecture (lmfc_v80.sql)
 const scopeHint = (role) => (role === 'lecteur'
   ? 'En lecture seule : ses équipes, ou « toutes les équipes » pour tout le club.'
   : 'Il gère les joueurs et les séances de ses équipes ; « toutes les équipes » ajoute la lecture des autres.');

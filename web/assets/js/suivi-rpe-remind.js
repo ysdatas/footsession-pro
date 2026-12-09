@@ -36,7 +36,7 @@ async function srRemindLoad() {
 /* Relance récente : reçue, ou livraison en cours. Elle ne bloque plus la suivante (lmfc_v79.sql). */
 const srRecent = (r) => r && r.delivered !== 0 && Date.now() - new Date(r.at) < SR_REMIND_H * 3600e3;
 /* Case relançable : en attente, saisie ouverte (heure comprise), compte lié. */
-const srRemindable = (c, s, p) => c === 'wait' && srCanRemind() && !!p.auth_user_id && rpeOpen(s.date_seance, s.heure);
+const srRemindable = (c, s, p) => c === 'wait' && !s.rehab && srCanRemind() && !!p.auth_user_id && rpeOpen(s.date_seance, s.heure);   // réathlé : pas de relance
 
 /* La cloche d'une case « … », ou rien. */
 function srBellHtml(c, j, i) {
@@ -81,7 +81,7 @@ async function srBellClick(b) {
 
 /* « RPE du jour » : la journée la plus récente encore ouverte parmi les colonnes affichées (séances ou matchs). */
 function srTodayCols() {
-  const open = SR.sessions.map((s, j) => ({ s, j })).filter(({ s }) => rpeOpen(s.date_seance, s.heure));
+  const open = SR.sessions.map((s, j) => ({ s, j })).filter(({ s }) => !s.rehab && rpeOpen(s.date_seance, s.heure));
   const day = open.at(-1)?.s.date_seance;
   return open.filter(x => x.s.date_seance === day);
 }
