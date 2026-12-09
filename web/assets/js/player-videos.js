@@ -23,6 +23,8 @@ const PV = {
   root: null, player: null, profile: null, onChange: null,
   token: 0,   // change à chaque montage : un chargement en retard ne redessine pas une autre vue
   videos: [], seqs: [], urls: new Map(), signError: null,
+  open: new Set(),     // vidéos dont les séquences sont dépliées
+  hidden: new Set(),   // vidéos de match que le joueur ne voit pas (match_videos_hidden, lmfc_v89.sql)
   // Sélection : séquences (compiler, supprimer) ou vidéos (supprimer, télécharger).
   // ids dans l'ordre des clics : c'est l'ordre de compilation.
   pick: { on: false, kind: 'seqs', ids: [] },
@@ -51,13 +53,16 @@ function unmountPlayerVideos() { PV.token++; PV.pick.on = false; }
 async function pvLoad() {
   const box = PV.root, token = PV.token;
   try {
-    const [vRes, sRes, wRes] = await Promise.all([
+    const [vRes, sRes, wRes, hRes] = await Promise.all([
       sb.from('player_videos')
         .select('*, video_views(watched_seconds, max_position_seconds, last_heartbeat_at)')
         .eq('player_id', PV.player.id).order('created_at', { ascending: false }),
       sb.from('video_sequences').select('*').eq('player_id', PV.player.id).order('start_sec'),
       sb.rpc('video_watch_detail', { p_player: PV.player.id }),   // vidéos regardées (lmfc_v58.sql)
+      sb.rpc('match_videos_hidden', { p_player: PV.player.id }),   // vidéos de match que le joueur ne voit pas (lmfc_v89.sql)
     ]);
+    if (hRes.error && hRes.error.code !== 'PGRST202') console.warn('Vidéos de match cachées : liste illisible', hRes.error.message);
+    PV.hidden = new Set((hRes.data || []).map(Number));
     if (wRes.error) console.warn('Suivi des vidéos indisponible (lmfc_v58.sql ?)', wRes.error.message);
     PV.watch = new Map((wRes.data || []).map(w => [Number(w.video_id), w]));
     if (vRes.error) throw vRes.error;
@@ -141,6 +146,10 @@ function pvVideo(v) {
   const count = seqs.length
     ? `${pvPlural(seqs.length, 'séquence', 'séquences')}${ofPlayer ? ` dont ${ofPlayer} du joueur` : ''}`
     : 'Pas encore de séquence';
+  // Séquences repliées : un clic sur la ligne « n séquences » les montre (moins de défilement) ;
+  // toutes ouvertes pour en sélectionner plusieurs.
+  const open = PV.open.has(v.id) || (PV.pick.on && PV.pick.kind === 'seqs');
+  const hidden = PV.hidden?.has(v.id) ? '<span class="pvx-seq-meta pvx-hidden">Le joueur ne la voit pas : match pas ouvert à lui (Retours de match › Accès des joueurs).</span>' : '';
   return `<article class="pvx-video${on ? ' is-picked' : ''}">
     <div class="pvx-video-head">
       <button type="button" class="pvx-video-open${pickVideos ? ' is-pickable' : ''}" ${pickVideos
@@ -150,12 +159,14 @@ function pvVideo(v) {
         <span class="pvx-video-body">
           <strong>${escapeHtml(v.titre || 'Vidéo')}</strong>
           <span class="pvx-seq-meta">Envoyée le ${escapeHtml(pvDay(v.created_at))} | ${escapeHtml(pvViews(v))}</span>
-          <span class="pvx-seq-meta">${escapeHtml(count)}</span>
+          ${hidden}
         </span>
       </button>
       ${manage && !PV.pick.on ? `<button class="vp-card-del" type="button" data-pv-del="${v.id}" aria-label="Supprimer la vidéo « ${escapeHtml(v.titre)} »" title="Supprimer la vidéo">✕</button>` : ''}
     </div>
-    ${pickVideos ? '' : `<div class="pvx-seqs">${seqs.length ? seqs.map(s => pvSeq(s)).join('')
+    ${pickVideos ? '' : `<button type="button" class="pvx-fold" data-pv-fold="${v.id}" aria-expanded="${open}"${seqs.length ? '' : ' disabled'}>
+      <span>${escapeHtml(count)}</span>${seqs.length ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>` : ''}</button>`}
+    ${pickVideos || (!open && seqs.length) ? '' : `<div class="pvx-seqs">${seqs.length ? seqs.map(s => pvSeq(s)).join('')
       : pvReader() ? '<p class="pvx-noseq">Pas encore de séquence.</p>'
       : '<p class="pvx-noseq">Ouvrez la vidéo, puis « Sélectionner une portion » pour en créer une. Le joueur peut aussi le faire de son côté.</p>'}</div>`}
   </article>`;
@@ -219,6 +230,13 @@ function pvRender() {
 
 function pvClick(e) {
   if (e.currentTarget !== PV.root) return;
+  const fold = e.target.closest('[data-pv-fold]');
+  if (fold) {
+    const id = Number(fold.dataset.pvFold);
+    if (!PV.open.delete(id)) PV.open.add(id);
+    pvRender();
+    return PV.root.querySelector(`[data-pv-fold="${id}"]`)?.focus();
+  }
   if (pvReader() && !e.target.closest('[data-pv-open]')) return;   // consultation : ouvrir, rien d'autre
   const k = PV.pick;
   const picked = e.target.closest('[data-pv-pick]');

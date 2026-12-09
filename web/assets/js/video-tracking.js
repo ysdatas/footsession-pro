@@ -48,17 +48,45 @@ function initVideoTracking({ videoId, videoElId, seqId = null }) {
     return starting;
   }
 
+  /* Temps réellement regardé (lmfc_v89.sql) : seule la lecture continue compte, par tranche de 5 s
+     de la vidéo (la courbe du staff). Un saut du curseur, la pause, le chargement ne comptent pas. */
+  const BIN = 5;
+  let lastT = null, played = 0;
+  const bins = new Map(), seen = new Set();
+  const addSpan = (a, b) => {
+    for (let t = a; t < b;) {
+      const i = Math.floor(t / BIN), end = Math.min(b, (i + 1) * BIN);
+      bins.set(i, (bins.get(i) || 0) + (end - t));
+      seen.add(i);
+      t = end;
+    }
+  };
+  video.addEventListener('timeupdate', () => {
+    const t = video.currentTime || 0;
+    if (lastT !== null && !video.paused && !video.seeking) {
+      const d = t - lastT;
+      // Entre deux « timeupdate » (≈ 0,25 s) : au-delà, c'est un saut, pas de la lecture.
+      if (d > 0 && d <= 1.5 * Math.max(1, video.playbackRate || 1)) { addSpan(lastT, t); played += d; }
+    }
+    lastT = t;
+  });
+  video.addEventListener('seeking', () => { lastT = null; });
+  video.addEventListener('seeked', () => { lastT = video.currentTime || 0; });
+
   async function sendHeartbeat() {
     if (!viewId) return;
     const position = Math.floor(video.currentTime || 0);
-    // Un saut en avant ne doit pas compter comme du temps regardé :
-    // le delta est plafonné à 30 s (la période de heartbeat est de 5 s).
-    const delta = Math.max(0, Math.min(30, position - lastReported));
+    // Secondes entières envoyées ; le reste attend le prochain envoi.
+    const delta = Math.min(30, Math.floor(played));
+    played -= delta;
+    const out = {};
+    bins.forEach((v, i) => { const n = Math.floor(v); if (n > 0) { out[i] = n; bins.set(i, v - n); } });
     lastReported = position;
-    const completed = !!(video.duration && position >= video.duration * 0.9);
+    // « Terminée » : au moins 90 % de la vidéo réellement regardée pendant cette lecture.
+    const completed = !!(video.duration && seen.size * BIN >= video.duration * 0.9);
 
     try {
-      await track({ p_position: position, p_delta: delta, p_completed: completed });
+      await track({ p_position: position, p_delta: delta, p_completed: completed, ...(Object.keys(out).length ? { p_bins: out } : {}) });
     } catch (e) {
       console.warn('video-tracking: heartbeat failed', e);
     }

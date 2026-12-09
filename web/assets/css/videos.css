@@ -675,3 +675,24 @@ body.pa-body:has(.vw.is-annotating) { padding-bottom: env(safe-area-inset-bottom
 .mm-video { justify-self: start; margin-top: 6px; }
 .mm-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }   /* Voir, et Télécharger si l'administrateur l'a permis */
 .mm-actions .mm-video { margin-top: 0; }
+
+/* Courbe du visionnage du joueur (video-heat.js, lmfc_v89.sql) : hauteur réservée, rien ne bouge à l'arrivée. */
+.vw-heat { display: grid; gap: 3px; min-height: 56px; margin-bottom: 4px; }
+.vh-bars { position: relative; height: 34px; border-bottom: 1px solid var(--border); }
+.vh-bars i { position: absolute; bottom: 0; min-width: 1px; background: rgba(var(--gold-rgb), .55); }
+.vh-bars i:hover { background: var(--gold); }
+.vh-legend { display: flex; justify-content: space-between; gap: 10px; margin: 0; color: var(--text-secondary); font-size: var(--fs-xs); }
+.vh-legend span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
+.vh-empty { display: grid; align-items: end; min-height: 56px; margin: 0; color: var(--text-muted); font-size: var(--fs-xs); }
+
+/* Vidéos joueurs : séquences d'une vidéo repliées sous une ligne « n séquences » (un clic les montre). */
+.pvx-fold { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 9px 14px;
+  border: 0; border-top: 1px solid var(--border); background: transparent; color: var(--text-secondary); font: inherit;
+  font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.pvx-fold:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+.pvx-fold:disabled { cursor: default; }
+.pvx-fold .ic { width: 16px; height: 16px; transition: transform .18s ease; }
+.pvx-fold[aria-expanded="true"] { color: var(--text-primary); }
+.pvx-fold[aria-expanded="true"] .ic { transform: rotate(180deg); }
+.pvx-fold[aria-expanded="true"] + .pvx-seqs { padding-top: 12px; }
+.pvx-hidden { color: var(--text-primary); }

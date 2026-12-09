@@ -275,3 +275,6 @@ a.mt-row { text-decoration: none; }
 .mt-month + .mt-month { margin-top: 24px; }
 .mt-month-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; padding-left: 10px; border-left: 3px solid var(--gold); }
 .mt-month-title small { color: var(--text-secondary); font-weight: 400; font-size: var(--fs-sm); }
+
+/* Un seul menu de tri (liste ou par mois, du plus récent ou du plus ancien). */
+.mt-sort { width: auto; min-width: 0; max-width: 100%; padding-right: 32px; }

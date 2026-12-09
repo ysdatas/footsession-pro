@@ -386,6 +386,13 @@ staff les partage. Ce n'est plus « un coach ne voit que ses données ».
                                            Mon club) ; video_download_paths() (témoin), lue par le Worker qui ne
                                            signe le lien ?dl=1 qu'à qui peut télécharger ; indépendante de v80 à
                                            v82 (après lmfc_v79.sql) ; retour arrière : lmfc_v83_retour.sql
+107. supabase/lmfc_v89.sql                 vidéo d'un match visible du joueur seulement si le match lui est ouvert
+                                           (Accès des joueurs : player_videos_match_open, video_sequences_match_open) ;
+                                           match_videos_hidden() ; temps réellement regardé par tranches de 5 s
+                                           (video_views.bins, track_video_view p_bins), part vue et statut sur les
+                                           tranches, video_watch_curve() (témoin) ; club_player_directory(),
+                                           player_join_team() (le coach ajoute un joueur du club à son équipe) ;
+                                           après lmfc_v83.sql ; retour arrière : lmfc_v89_retour.sql
 ```
 
 ### `lmfc_v24.sql` + `lmfc_v25.sql` — bibliothèque vidéo

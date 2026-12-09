@@ -113,6 +113,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
             <button class="btn btn-sm vw-sel-only" type="button" data-act="set-start">⇤ Début ici</button>
             <button class="btn btn-sm vw-sel-only" type="button" data-act="set-end">Fin ici ⇥</button>`}
           </div>
+          ${staff && typeof mountWatchCurve === 'function' ? '<div class="vw-heat" data-el="heat" aria-live="off"></div>' : ''}
           <div data-el="timeline"></div>
           <div class="vw-actions" data-el="actions"></div>
         </div>
@@ -152,6 +153,15 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     },
     onGesture: (on, kind) => shell.classList.toggle('is-trimming', on && kind === 'trim'),
   });
+  // Staff : ce que le joueur a réellement regardé et revu (video-heat.js, lmfc_v89.sql), au-dessus de la timeline.
+  let heatDraw = null;
+  if ($w('[data-el="heat"]')) {
+    mountWatchCurve($w('[data-el="heat"]'), video.id, () => vid.duration || 0).then(redraw => {
+      heatDraw = redraw || null;
+      heatDraw?.(range());
+      if (heatDraw && !(vid.duration > 0)) vid.addEventListener('loadedmetadata', () => heatDraw(), { once: true });
+    }).catch(e => console.warn('Courbe de visionnage', e));
+  }
 
   const { data, error } = await sb.from('video_sequences').select('*').eq('video_id', video.id).order('start_sec');
   if (error) {
@@ -226,7 +236,8 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
         <p class="vw-cta-hint">La portion choisie devient une nouvelle séquence. La vidéo source ne change pas.</p>`;
       return;
     }
-    if (staff) { box.innerHTML = ''; return; }
+    // Staff : ajuster la séquence ouverte sans passer par « Options » (aussi dans le menu).
+    if (staff) { box.innerHTML = `<button class="btn" type="button" data-act="m-trim">${vwIc('scissors')}<span>Ajuster le début et la fin</span></button>`; return; }
     const st = seqStatus(s);
     // Le joueur ajuste aussi les séquences envoyées par le staff (les siennes : RLS et guard_video_sequence).
     box.innerHTML = `<button class="btn" type="button" data-act="annotate">${vwIc('pen')}<span>Annoter</span></button>
@@ -306,6 +317,8 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   function syncTimeline() {
     const s = cur();
     const tmode = selecting() ? 'select' : s ? 'clip' : 'view';
+    $w('[data-el="heat"]')?.classList.toggle('hidden', tmode === 'select');   // la sélection peut zoomer la timeline
+    if (tmode !== 'select') heatDraw?.(range(s));   // séquence ouverte : sa portion seulement
     tl.update({
       mode: tmode, duration: vid.duration || 0, zoom: w.precise,
       range: tmode === 'select' ? w.sel : range(s),

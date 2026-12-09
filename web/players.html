@@ -81,7 +81,9 @@
       <div class="field hidden" id="m-other-field"><span class="field-label" id="m-other-label">Joue aussi en</span>
         <div class="pe-other-teams" id="m-other-teams" role="group" aria-labelledby="m-other-label"></div>
       </div>
+      <div class="m-exists hidden" id="m-exists" aria-live="polite"></div>
       <div class="modal-actions">
+        <button class="btn btn-danger hidden m-delete" id="m-delete" type="button">Supprimer le joueur</button>
         <button class="btn" type="button" data-close="playerModal">Annuler</button>
         <button class="btn btn-primary" id="m-save" type="button">Enregistrer</button>
       </div>
@@ -99,6 +101,7 @@
   <script src="assets/js/excel-match.js"></script>
   <script src="assets/js/player-exterieur.js"></script>   <!-- joueurs extérieurs (lmfc_v54.sql) -->
   <script src="assets/js/remind-ui.js"></script>   <!-- relances (lmfc_v59.sql) -->
+  <script src="assets/js/player-exists.js"></script>   <!-- joueur déjà dans le club (lmfc_v89.sql) -->
   <script src="assets/js/players-page.js"></script>
 </body>
 </html>

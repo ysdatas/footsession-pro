@@ -36,6 +36,8 @@ const pickPlayers = { on: false, ids: new Set(), anchor: null };
     document.getElementById('btnAddPlayer').classList.remove('hidden');
     document.getElementById('btnAddPlayer').addEventListener('click', () => openPlayerModal());
     document.getElementById('m-save').addEventListener('click', savePlayer);
+    document.getElementById('m-delete').addEventListener('click', deleteFromModal);
+    pxInit();   // joueur déjà dans le club (player-exists.js, lmfc_v89.sql)
   }
 
   // Import du classeur du préparateur : réservé aux rôles qui écrivent la
@@ -230,7 +232,16 @@ async function editPickedPlayers() {
 /* Suppression groupée : chaque joueur part dans la corbeille avec toute sa
    fiche (mesures, tests, vidéos, objectifs, parcours, présences). */
 async function deletePickedPlayers() {
-  const list = playersCache.filter(p => pickPlayers.ids.has(p.id));
+  return deletePlayers(playersCache.filter(p => pickPlayers.ids.has(p.id)));
+}
+/* Depuis « Modifier le joueur » : la même suppression, pour lui seul. */
+async function deleteFromModal() {
+  const p = playersCache.find(x => x.id === Number(document.getElementById('m-id').value));
+  if (!p) return;
+  closeModal('playerModal');
+  await deletePlayers([p]);
+}
+async function deletePlayers(list) {
   if (!list.length) return;
   if (!(await trashReady())) {
     return toast('La corbeille n’est pas disponible : la suppression d’un joueur doit rester récupérable. Prévenez l’administrateur du club.', 'error');
@@ -436,6 +447,9 @@ function openPlayerModal(p = null) {
   document.getElementById('m-prenom').value = p?.prenom || '';
   document.getElementById('m-nom').value = p?.nom || '';
   document.getElementById('m-poste').value = p?.poste || '';
+  document.getElementById('m-exists').classList.add('hidden');
+  // Supprimer : administrateur seulement (RLS players_delete), comme la sélection.
+  document.getElementById('m-delete').classList.toggle('hidden', !(p?.id && myProfile.role === 'admin'));
   const teams = window.CLUB_TEAMS || [];
   document.getElementById('m-team-field').classList.toggle('hidden', !teams.length || (p && !('team_id' in p)));
   // Nouveau joueur : un coach le crée dans une de ses équipes ; une fiche existante garde la sienne.
@@ -447,7 +461,8 @@ function openPlayerModal(p = null) {
   // pour les moyennes « équipe », les autres le font apparaître dans leurs listes.
   // Celles d'autres coachs restent affichées, figées : seul l'administrateur y touche. Une seule équipe possible : rien à choisir.
   const others = p?.other_team_ids || [], choices = teams.filter(t => ownTeam(t) || others.includes(t.id));
-  const hasOther = choices.length > 1 && (!p || 'other_team_ids' in p);
+  // Un coach qui voit un joueur d'une autre équipe peut aussi l'ajouter à la sienne (une seule fiche par joueur).
+  const hasOther = (choices.length > 1 || choices.some(t => ownTeam(t) && t.id !== p?.team_id && p)) && (!p || 'other_team_ids' in p);
   document.getElementById('m-other-field').classList.toggle('hidden', !hasOther);
   document.getElementById('m-other-teams').innerHTML = !hasOther ? '' : choices.map(t => `<label class="check"><input type="checkbox" value="${t.id}"${
     others.includes(t.id) ? ' checked' : ''}${ownTeam(t) ? '' : ' disabled data-locked'}> ${escapeHtml(t.nom)}</label>`).join('');

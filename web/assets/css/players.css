@@ -143,3 +143,12 @@
   .players-filters:has(#videoFilter:not(.hidden)) input { flex: 1 1 100%; }
   .players-filters:has(#videoFilter:not(.hidden)) select { flex: 1 1 0; min-width: 0; }
 }
+
+/* « Modifier le joueur » : Supprimer à gauche, loin d'Enregistrer (administrateur). */
+.modal-actions .m-delete { margin-right: auto; }
+/* « Nouveau joueur » : joueurs du club au même nom (player-exists.js, lmfc_v89.sql). */
+.m-exists { display: grid; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.m-exists-title { margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); }
+.m-exists-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+.m-exists-row span { display: grid; min-width: 0; }
+.m-exists-row small { color: var(--text-secondary); font-size: var(--fs-xs); }

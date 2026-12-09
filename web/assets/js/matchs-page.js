@@ -51,15 +51,16 @@ const playerOf = (id) => clubPlayers.find(p => p.id === id);
   }
   initTabs();
   initEditor();
+  // Tri (un seul menu) : gardé sur l'appareil.
+  document.getElementById('matchList').addEventListener('change', (e) => {
+    const sel = e.target.closest('[data-mt-sort]');
+    if (!sel || !MT_SORTS[sel.value]) return;
+    mtSort = sel.value;
+    try { localStorage.setItem('lmfc.mt.tri', mtSort); } catch { /* sans stockage : pour cette visite */ }
+    renderMatches();
+    document.querySelector('[data-mt-sort]')?.focus();
+  });
   document.getElementById('matchList').addEventListener('click', (e) => {
-    const g = e.target.closest('[data-mt-group]');
-    if (g) {
-      mtByMonth = g.dataset.mtGroup === 'month';
-      try { localStorage.setItem('lmfc.mt.mois', mtByMonth ? '1' : '0'); } catch { /* sans stockage : pour cette visite */ }
-      renderMatches();
-      document.querySelector(`[data-mt-group="${g.dataset.mtGroup}"]`)?.focus();
-      return;
-    }
     const row = e.target.closest('[data-match]');
     if (!row) return;
     if (pick.on) return pickMatch(Number(row.dataset.match), e.shiftKey);
@@ -154,8 +155,14 @@ function renderComps() {
 }
 
 /* ---------- Liste des matchs ---------- */
-/* Liste ou par mois (lmfc.mt.mois sur l'appareil). */
-let mtByMonth = (() => { try { return localStorage.getItem('lmfc.mt.mois') === '1'; } catch { return false; } })();
+/* Tri des matchs, un seul menu (lmfc.mt.tri sur l'appareil ; avant : lmfc.mt.mois, liste ou par mois). */
+const MT_SORTS = { 'liste-recent': 'Liste, du plus récent au plus ancien', 'liste-ancien': 'Liste, du plus ancien au plus récent',
+  'mois-recent': 'Par mois, du plus récent au plus ancien', 'mois-ancien': 'Par mois, du plus ancien au plus récent' };
+let mtSort = (() => {
+  try { const v = localStorage.getItem('lmfc.mt.tri'); return MT_SORTS[v] ? v : localStorage.getItem('lmfc.mt.mois') === '1' ? 'mois-recent' : 'liste-recent'; }
+  catch { return 'liste-recent'; }
+})();
+const mtKey = (m) => `${m.date_match || ''} ${m.heure || '99:99'} ${String(m.id).padStart(10, '0')}`;
 const mtMonthName = (ym) => new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(new Date(`${ym}-01T12:00`)).replace(/^./, c => c.toUpperCase());
 const mtRecord = (list) => { const n = (r) => list.filter(m => resultOf(m) === r).length;
   return `${list.length} match${list.length > 1 ? 's' : ''} – ${n('v')} V – ${n('n')} N – ${n('d')} D`; };
@@ -188,18 +195,19 @@ function renderMatches() {
       ${scoreHtml(m)}
     </button>`;
   };
-  // Par mois (choix gardé sur l'appareil) : un titre par mois, avec son bilan, du plus récent au plus ancien.
+  // Par mois : un titre par mois, avec son bilan ; dans l'ordre choisi (du plus récent ou du plus ancien).
+  const byMonth = mtSort.startsWith('mois'), dir = mtSort.endsWith('ancien') ? 1 : -1;
+  const list = [...shown].sort((x, y) => dir * mtKey(x).localeCompare(mtKey(y)));
   const months = [];
-  if (mtByMonth) shown.forEach(m => { const k = String(m.date_match).slice(0, 7); if (months.at(-1)?.k !== k) months.push({ k, list: [] }); months.at(-1).list.push(m); });
+  if (byMonth) list.forEach(m => { const k = String(m.date_match).slice(0, 7); if (months.at(-1)?.k !== k) months.push({ k, list: [] }); months.at(-1).list.push(m); });
   const played = n('v') + n('n') + n('d');
-  const bar = `<div class="mt-listbar">${played ? `<span class="mt-record" title="Victoires, nuls, défaites (matchs avec un score)">${n('v')} V – ${n('n')} N – ${n('d')} D</span>` : ''}<div class="segmented" role="group" aria-label="Affichage des matchs">
-    <button type="button" data-mt-group="list" aria-pressed="${!mtByMonth}">Liste</button>
-    <button type="button" data-mt-group="month" aria-pressed="${mtByMonth}">Par mois</button></div></div>`;
+  const bar = `<div class="mt-listbar">${played ? `<span class="mt-record" title="Victoires, nuls, défaites (matchs avec un score)">${n('v')} V – ${n('n')} N – ${n('d')} D</span>` : ''}<select class="mt-sort" data-mt-sort aria-label="Trier les matchs">${Object.entries(MT_SORTS)
+      .map(([k, label]) => `<option value="${k}"${k === mtSort ? ' selected' : ''}>${label}</option>`).join('')}</select></div>`;
   document.getElementById('matchList').innerHTML = shown.length
-    ? `${dupNote}${bar}${mtByMonth ? months.map(g => `<section class="mt-month" aria-label="${escapeHtml(mtMonthName(g.k))}">
+    ? `${dupNote}${bar}${byMonth ? months.map(g => `<section class="mt-month" aria-label="${escapeHtml(mtMonthName(g.k))}">
         <h2 class="as-h4 mt-month-title">${escapeHtml(mtMonthName(g.k))} <small>${mtRecord(g.list)}</small></h2>
         <div class="mt-list">${g.list.map(row).join('')}</div></section>`).join('')
-      : `<div class="mt-list">${shown.map(row).join('')}</div>`}`
+      : `<div class="mt-list">${list.map(row).join('')}</div>`}`
     : `<div class="empty">Aucun match enregistré.${CAN_EDIT_MATCH ? '<br>Cliquez sur « + Nouveau match ».' : ''}</div>`;
 }
 
