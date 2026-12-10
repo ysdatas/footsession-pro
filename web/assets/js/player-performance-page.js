@@ -934,6 +934,7 @@ async function loadPage() {
   if (ctxProfile.role === 'joueur') { setPlayerShellUser(player); applyPlayerVisibility(); }
   else setupVisibilityToggles();
   mountBlesse(document.getElementById('playerBlesse'), player, level, ctxProfile.role);   // player-blesse.js (lmfc_v81.sql)
+  mountBlessures(document.getElementById('blessuresCard'), player, level, ctxProfile.role);   // suivi blessure (player-blessures.js, lmfc_v90.sql)
   mountRehabChat(player, level, ctxProfile.role);   // bouton « Messages » (rehab-chat.js, lmfc_v87.sql)
   renderRpeTrend(player.id);   // RPE après les séances (rpe.js) : le joueur et le staff qui le suit
   // Staff qui suit le RPE : toutes les réponses du joueur, journée par journée (Suivi RPE, vue Historique).

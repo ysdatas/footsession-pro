@@ -91,5 +91,8 @@ async function mountBlesse(box, player, level, role) {
   box.innerHTML = blesseCell(player, data, editable);
   if (!editable || box.dataset.bound) return;
   box.dataset.bound = '1';
-  bindBlesse(box, () => player, (_, row) => { box.innerHTML = blesseCell(player, row, true); });
+  bindBlesse(box, () => player, (_, row) => {
+    box.innerHTML = blesseCell(player, row, true);
+    document.dispatchEvent(new CustomEvent('blesse-change', { detail: { player: player.id } }));   // suivi blessure (player-blessures.js)
+  });
 }

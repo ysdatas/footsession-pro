@@ -45,6 +45,9 @@ button.lib-tag { cursor: pointer; font-family: inherit; }
 
 /* ---------- Résultats : grille ou liste ---------- */
 .lib-results { min-height: 200px; }
+/* Séances ⇄ Matchs (library-matches.js) */
+.lib-kind { margin-bottom: 14px; }
+.lm-score { font-family: var(--font-num); font-weight: 600; color: var(--text-secondary); white-space: nowrap; margin-left: 6px; }
 .lib-results.is-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
 .lib-results.is-list { display: grid; gap: 8px; }
 .lib-card {

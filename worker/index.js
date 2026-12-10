@@ -19,6 +19,9 @@
    supprimer = library_file_release(), qui refuse un fichier encore
    utilisé par un procédé (et donc par une séance).
    Bande passante R2 gratuite : aucune limite de visionnage.
+   Lecture plus rapide : tranches gardées dans le cache Cloudflare
+   (worker/video-cache.js) ; lien stable pendant une heure (échéance
+   arrondie à l'heure), que le navigateur garde aussi en cache.
    Configuration (wrangler.jsonc) : binding VIDEOS, vars SUPABASE_URL
    et SUPABASE_KEY (clé publique), secret VIDEO_URL_SECRET (tableau
    de bord Cloudflare, jamais dans le code).
@@ -26,6 +29,7 @@
 
 import { fail, ConfigError, tokenOf, supabase, b64u, unb64u } from './common.js';
 import { push, reminders } from './push.js';
+import { fromCache, fillCache } from './video-cache.js';
 
 const TTL = 6 * 3600;                    // validité d'un lien de lecture (s)
 const MAX_BYTES = 95 * 1024 * 1024;      // une requête : le Worker gratuit refuse au-delà de 100 Mo
@@ -37,7 +41,7 @@ const KEY_RE = /^r2\/(\d+)\/(\d+|lib)\/\d+\.[a-zA-Z0-9]{1,8}$/;
 const isLib = (key) => key.match(KEY_RE)[2] === 'lib';
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const p = url.pathname.match(/^\/api\/push\/(\w+)$/);
     const m = url.pathname.match(/^\/api\/videos\/(?:(sign)|file\/(.+))$/);
@@ -49,7 +53,7 @@ export default {
       if (!KEY_RE.test(key)) return fail(400, 'Chemin de vidéo invalide.');
       if (url.searchParams.has('mpu')) return await multipart(request, env, key, url);
       switch (request.method) {
-        case 'GET': case 'HEAD': return await read(request, env, key, url);
+        case 'GET': case 'HEAD': return await read(request, env, key, url, ctx);
         case 'PUT': return await write(request, env, key);
         case 'DELETE': return await remove(request, env, key);
         default: return fail(405, 'Méthode non autorisée.');
@@ -64,7 +68,8 @@ export default {
   },
   // Cron Trigger (wrangler.jsonc) : rappels des séances de réathlé (worker/push.js, lmfc_v88.sql).
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(reminders(env).catch(e => console.error('Rappels de réathlé :', e)));
+    // Le message en texte : les journaux de Cloudflare ne gardent sinon que la pile d'appels.
+    ctx.waitUntil(reminders(env).catch(e => console.error(`Rappels de réathlé : ${e?.message || e}`)));
   },
 };
 
@@ -118,7 +123,8 @@ async function sign(request, env) {
     supabase(env, token, '/rest/v1/rpc/video_download_paths', { method: 'POST', body: JSON.stringify({ p_paths: paths }) })]);
   if (!players || !library) return fail(401, 'Session expirée : reconnecte-toi.');
   const dl = new Set(Array.isArray(canDl) ? canDl : []);
-  const e = Math.floor(Date.now() / 1000) + TTL;
+  // Échéance arrondie à l'heure : le même lien pendant une heure, le cache du navigateur sert.
+  const e = Math.ceil((Date.now() / 1000 + TTL) / 3600) * 3600;
   const urls = {};
   for (const { storage_path: p } of [...players, ...library]) {
     urls[p] = `/api/videos/file/${p}?e=${e}&s=${await signPart(env, `${p}:${e}`)}${dl.has(p) ? `&d=${await signPart(env, `${p}:${e}:dl`)}` : ''}`;
@@ -127,7 +133,7 @@ async function sign(request, env) {
 }
 
 /* ---------- Lecture, avec les requêtes partielles (Range) ---------- */
-async function read(request, env, key, url) {
+async function read(request, env, key, url, ctx) {
   const e = Number(url.searchParams.get('e'));
   if (!(e > Date.now() / 1000) || !(await validSig(env, `${key}:${e}`, url.searchParams.get('s') || ''))) {
     return fail(403, 'Lien de lecture expiré ou invalide.');
@@ -138,6 +144,15 @@ async function read(request, env, key, url) {
     return fail(403, 'Téléchargement non autorisé : demandez-le à l’administrateur du club.');
   }
   const ranged = request.method === 'GET' && request.headers.has('range');
+  const download = !!url.searchParams.get('dl');
+  const hit = ranged && !download && await fromCache(request, key);
+  if (hit) {
+    const h = videoHeaders(new Headers({ 'content-type': hit.type }), hit.etag);
+    h.set('content-range', `bytes ${hit.start}-${hit.end}/${hit.size}`);
+    h.set('content-length', String(hit.end - hit.start + 1));
+    h.set('x-video-cache', 'hit');
+    return new Response(hit.body, { status: 206, headers: h });
+  }
   let obj;
   try {
     obj = request.method === 'HEAD' ? await env.VIDEOS.head(key)
@@ -149,16 +164,9 @@ async function read(request, env, key, url) {
   if (!obj) return fail(404, 'Vidéo introuvable.');
   const h = new Headers();
   obj.writeHttpMetadata(h);
-  // Jamais servi comme une page : seule une vidéo sort de ce bucket.
-  // .mov (iPhone, Mac) annoncé en MP4 : même structure, et Firefox refuse video/quicktime.
-  const type = h.get('content-type') || '';
-  if (!/^video\//.test(type) || type === 'video/quicktime') h.set('content-type', 'video/mp4');
-  h.set('x-content-type-options', 'nosniff');
-  h.set('etag', obj.httpEtag);
-  h.set('accept-ranges', 'bytes');
-  h.set('cache-control', 'private, max-age=3600');
+  videoHeaders(h, obj.httpEtag);
   // ?dl=1 : téléchargement du fichier d'origine, nom lisible (seconde signature vérifiée plus haut).
-  if (url.searchParams.get('dl')) {
+  if (download) {
     const name = (url.searchParams.get('n') || 'video').replace(/[^\w.-]+/g, '-').slice(0, 80);
     h.set('content-disposition', `attachment; filename="${name}.${key.split('.').pop()}"`);
   }
@@ -168,10 +176,23 @@ async function read(request, env, key, url) {
   if (span) {
     h.set('content-range', `bytes ${span.start}-${span.end}/${obj.size}`);
     h.set('content-length', String(span.end - span.start + 1));
+    if (!download) fillCache(request, env, ctx, key, { start: span.start, size: obj.size, type: h.get('content-type'), etag: obj.httpEtag });
     return new Response(obj.body, { status: 206, headers: h });
   }
   h.set('content-length', String(obj.size));
   return new Response(request.method === 'HEAD' ? null : obj.body, { headers: h });
+}
+
+/* En-têtes d'une vidéo lue. Jamais servie comme une page : seule une vidéo sort de ce bucket.
+   .mov (iPhone, Mac) annoncé en MP4 : même structure, et Firefox refuse video/quicktime. */
+function videoHeaders(h, etag) {
+  const type = h.get('content-type') || '';
+  if (!/^video\//.test(type) || type === 'video/quicktime') h.set('content-type', 'video/mp4');
+  h.set('x-content-type-options', 'nosniff');
+  h.set('etag', etag);
+  h.set('accept-ranges', 'bytes');
+  h.set('cache-control', 'private, max-age=3600');
+  return h;
 }
 
 /* « bytes=a-b », « bytes=a- », « bytes=-n » → { start, end } inclus, comme R2. */

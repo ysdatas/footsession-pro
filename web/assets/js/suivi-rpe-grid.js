@@ -29,6 +29,7 @@ function renderSrGrid(body) {
         : `${label} : RPE ${w.other_rpe} donné avec ${w.other_label} (même demi-journée), saisir ici l’y retire`;
       return `<td><button type="button" class="sr-c is-away" data-sr="${j}:${i}" title="${escapeHtml(t)}" aria-label="${escapeHtml(t)}">${escapeHtml(srAwayTeam(w))}<i>${w.other_rpe ?? ''}</i></button></td>`;
     }
+    if (c === 'abs' && srBlesse(s, p)) return `<td><button type="button" class="sr-c is-abs is-blesse" data-sr="${j}:${i}" aria-label="${escapeHtml(label)} : blessé, saisir quand même">Blessé</button></td>`;
     if (c === 'abs') return `<td><button type="button" class="sr-c is-abs" data-sr="${j}:${i}" aria-label="${escapeHtml(label)} : absent, saisir quand même">abs.</button></td>`;
     if (c === 'wait') return `<td class="sr-has-bell"><button type="button" class="sr-c is-wait" data-sr="${j}:${i}" aria-label="${escapeHtml(label)} : en attente (il peut encore répondre), saisir à sa place">…</button>${srBellHtml(c, j, i)}</td>`;
     if (c === 'miss') return `<td><button type="button" class="sr-c is-miss" data-sr="${j}:${i}" aria-label="${escapeHtml(label)} : pas de réponse, saisir à sa place">?</button></td>`;
@@ -47,6 +48,7 @@ function srKeysHtml() {
     ['<span class="sr-c is-miss">?</span>', 'Réponse manquante : le délai est passé.'],
     ['<span class="sr-c is-wait">…</span>', `En attente : le joueur peut encore répondre (jusqu’à ${RPE_DAYS} jours après).`],
     ['<span class="sr-c is-abs">abs.</span>', 'Absence enregistrée.'],
+    ['<span class="sr-c is-abs is-blesse">Blessé</span>', 'Joueur blessé à cette date : noté d’office sur chaque séance tant que le statut « Blessé » est posé.'],
     ['<span class="sr-c is-away">N2<i>6</i></span>', 'RPE donné avec une autre équipe la même demi-journée : un seul par demi-journée.'],
     ['<span class="rpe-staff">staff</span>', 'Saisi ou corrigé par le staff.'],
     ['<span class="sr-cnt is-late">2</span>', 'En tête de colonne : réponses attendues (en or : en retard).'],

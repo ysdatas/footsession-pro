@@ -16,8 +16,9 @@ const VIDEOS = {
   async get(key, opts = {}) {
     const o = store.get(key);
     if (!o) return null;
-    let range;
-    const h = opts.range?.get('range');
+    // Plage : en-têtes de la requête (lecture) ou { offset, length } (remplissage du cache).
+    let range = opts.range && !(opts.range instanceof Headers) ? { ...opts.range } : undefined;
+    const h = opts.range instanceof Headers && opts.range.get('range');
     if (h) {
       const [, a, b] = h.match(/^bytes=(\d*)-(\d*)$/);
       range = a === '' ? { suffix: Number(b) } : b === '' ? { offset: Number(a) } : { offset: Number(a), length: Number(b) - Number(a) + 1 };
@@ -91,7 +92,8 @@ globalThis.fetch = async (url, init) => {
 const env = { VIDEOS, SUPABASE_URL: 'https://sb.test', SUPABASE_KEY: 'cle-publique', VIDEO_URL_SECRET: 'secret-de-test' };
 const call = (method, path, { token, body, headers = {} } = {}, e = env) => worker.fetch(new Request(`https://site.test${path}`, {
   method, body, headers: { ...(token && { authorization: `Bearer ${token}` }), ...headers },
-}), e);
+}), e, ctx);
+const waits = [], ctx = { waitUntil: (p) => waits.push(p) };
 const put = (key, token, bytes, type = 'video/mp4') => call('PUT', `/api/videos/file/${key}`,
   { token, body: bytes, headers: { 'content-type': type, 'content-length': String(bytes.length) } });
 const sign = (token, paths) => call('POST', '/api/videos/sign', { token, body: JSON.stringify({ paths }) });
@@ -256,6 +258,73 @@ r = await call('GET', (await urlsOf('joueur12', [M]))[M], { headers: { range: 'b
 assert.equal(r.headers.get('content-type'), 'video/mp4');
 assert.equal(r.headers.get('content-range'), 'bytes 0-9/10');
 assert.equal(await r.text(), '0123456789');
+
+/* ---------- Lien stable une heure : le navigateur garde la vidéo en cache ---------- */
+const again = (await urlsOf('joueur12', [A]))[A];
+assert.equal(again, url, 'même lien d’un appel à l’autre (échéance arrondie à l’heure)');
+const e1 = Number(new URL(url, 'https://x').searchParams.get('e')), now = Date.now() / 1000;
+assert.ok(e1 % 3600 === 0 && e1 >= now + 6 * 3600 && e1 <= now + 7 * 3600, 'valable 6 à 7 h');
+
+/* ---------- Cache Cloudflare par tranches (worker/video-cache.js) ---------- */
+// Faux caches.default : garde la réponse entière, répond aux plages comme Cloudflare (206, 416).
+const edge = new Map();
+globalThis.caches = { default: {
+  async put(u, res) { edge.set(String(u), { data: new Uint8Array(await res.arrayBuffer()), headers: new Headers(res.headers) }); },
+  async match(req) {
+    const got = edge.get(req.url);
+    if (!got) return undefined;
+    const [, a, b] = req.headers.get('range').match(/^bytes=(\d+)-(\d*)$/);
+    const start = Number(a), end = Math.min(b === '' ? Infinity : Number(b), got.data.length - 1);
+    if (start > end) return new Response(null, { status: 416 });
+    const h = new Headers(got.headers);
+    h.set('content-range', `bytes ${start}-${end}/${got.data.length}`);
+    return new Response(got.data.slice(start, end + 1), { status: 206, headers: h });
+  },
+} };
+const MB8 = 8 * 1024 * 1024, BIG = 'r2/7/12/1700000009.mp4';
+const bigData = Uint8Array.from({ length: 2 * MB8 + 100 }, (_, i) => i % 251);
+store.set(BIG, { data: bigData, type: 'video/mp4' });
+const bigUrl = (await urlsOf('joueur12', [BIG]))[BIG];
+const bytesOf = async (res) => new Uint8Array(await res.arrayBuffer());
+r = await call('GET', bigUrl, { headers: { range: 'bytes=0-' } });
+assert.equal(r.status, 206);
+assert.equal(r.headers.get('x-video-cache'), null, 'premier passage : R2');
+assert.equal((await bytesOf(r)).length, bigData.length, 'R2 sert toute la plage demandée');
+await Promise.all(waits.splice(0));
+assert.ok(edge.has(`https://site.test/api/videos/cache/${BIG}/0`), 'tranche 0 remplie en arrière-plan');
+assert.equal(edge.get(`https://site.test/api/videos/cache/${BIG}/0`).data.length, MB8);
+r = await call('GET', bigUrl, { headers: { range: 'bytes=0-' } });
+assert.equal(r.headers.get('x-video-cache'), 'hit', 'second passage : cache');
+assert.equal(r.headers.get('content-range'), `bytes 0-${MB8 - 1}/${bigData.length}`, 'au plus la tranche, taille du fichier exacte');
+assert.equal(r.headers.get('content-length'), String(MB8));
+assert.equal(r.headers.get('content-type'), 'video/mp4');
+assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+assert.deepEqual(await bytesOf(r), bigData.slice(0, MB8));
+r = await call('GET', bigUrl, { headers: { range: `bytes=${MB8 - 4}-${MB8 + 4}` } });
+assert.equal(r.headers.get('content-range'), `bytes ${MB8 - 4}-${MB8 - 1}/${bigData.length}`, 'plage à cheval : coupée à la fin de la tranche');
+assert.deepEqual(await bytesOf(r), bigData.slice(MB8 - 4, MB8));
+// Saut plus loin : tranche absente, R2 puis remplissage ; la dernière tranche est plus courte.
+r = await call('GET', bigUrl, { headers: { range: `bytes=${2 * MB8 + 10}-` } });
+assert.equal(r.headers.get('x-video-cache'), null);
+assert.deepEqual(await bytesOf(r), bigData.slice(2 * MB8 + 10));
+await Promise.all(waits.splice(0));
+assert.equal(edge.get(`https://site.test/api/videos/cache/${BIG}/2`).data.length, 100);
+r = await call('GET', bigUrl, { headers: { range: `bytes=${2 * MB8 + 10}-${2 * MB8 + 19}` } });
+assert.equal(r.headers.get('x-video-cache'), 'hit');
+assert.equal(r.headers.get('content-range'), `bytes ${2 * MB8 + 10}-${2 * MB8 + 19}/${bigData.length}`);
+assert.deepEqual(await bytesOf(r), bigData.slice(2 * MB8 + 10, 2 * MB8 + 20));
+assert.equal((await call('GET', bigUrl, { headers: { range: `bytes=${2 * MB8 + 500}-` } })).status, 416, 'au-delà du fichier : 416 malgré la tranche');
+r = await call('GET', bigUrl, { headers: { range: 'bytes=-5' } });
+assert.deepEqual(await bytesOf(r), bigData.slice(-5), 'fin du fichier (« -n ») : R2');
+// Le cache ne contourne pas la signature, et son adresse n'est pas servie.
+assert.equal((await call('GET', bigUrl.replace(/s=[\w-]+/, 's=faux'), { headers: { range: 'bytes=0-' } })).status, 403);
+assert.equal((await call('GET', `/api/videos/cache/${BIG}/0`, { headers: { range: 'bytes=0-' } })).status, 404);
+// Téléchargement : jamais par le cache, fichier entier depuis R2.
+r = await call('GET', `${bigUrl}&dl=1`, { headers: { range: 'bytes=0-' } });
+assert.equal(r.headers.get('x-video-cache'), null);
+await Promise.all(waits.splice(0));
+delete globalThis.caches;
+store.delete(BIG);
 
 /* ---------- Téléchargement (lmfc_v83.sql) : seconde signature, donnée selon la base ---------- */
 const mUrl = (await urlsOf('joueur12', [M]))[M];

@@ -84,9 +84,17 @@ async function siteApi(route, init = {}, what = 'Serveur') {
 const videoApi = (route, init) => siteApi(`videos/${route}`, init, 'Serveur vidéo');
 
 // Liens de lecture : Map chemin → URL. Une vidéo refusée ou introuvable est absente.
+// Un lien R2 encore valable plus de 15 min est repris sans appeler le Worker (rouvrir une
+// vidéo ou une capsule démarre aussitôt) ; le Worker donne le même lien pendant une heure.
+const videoUrlCache = new Map();
+const videoUrlFresh = (u) => Number(new URL(u, location.href).searchParams.get('e')) > Date.now() / 1000 + 900;
 async function videoUrls(paths) {
   const urls = new Map();
-  const r2 = paths.filter(isR2Video), old = paths.filter(p => !isR2Video(p));
+  for (const p of paths) {
+    const u = videoUrlCache.get(p);
+    if (u && videoUrlFresh(u)) urls.set(p, u);
+  }
+  const r2 = paths.filter(p => isR2Video(p) && !urls.has(p)), old = paths.filter(p => !isR2Video(p));
   const chunks = [];
   for (let i = 0; i < r2.length; i += 100) chunks.push(r2.slice(i, i + 100));   // 100 par appel au Worker
   await Promise.all([
@@ -94,7 +102,7 @@ async function videoUrls(paths) {
       const { urls: signed } = await videoApi('sign', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ paths: c }),
       });
-      Object.entries(signed).forEach(([p, u]) => urls.set(p, u));
+      Object.entries(signed).forEach(([p, u]) => { urls.set(p, u); videoUrlCache.set(p, u); });
     }),
     old.length && sb.storage.from('player-videos').createSignedUrls(old, 3600).then(({ data, error }) => {
       if (error) throw error;

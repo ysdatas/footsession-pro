@@ -149,7 +149,12 @@ function pvVideo(v) {
   // Séquences repliées : un clic sur la ligne « n séquences » les montre (moins de défilement) ;
   // toutes ouvertes pour en sélectionner plusieurs.
   const open = PV.open.has(v.id) || (PV.pick.on && PV.pick.kind === 'seqs');
-  const hidden = PV.hidden?.has(v.id) ? '<span class="pvx-seq-meta pvx-hidden">Le joueur ne la voit pas : match pas ouvert à lui (Retours de match › Accès des joueurs).</span>' : '';
+  const hidden = v.masque ? '<span class="pvx-seq-meta pvx-hidden pvx-masked">Masquée : le joueur ne la voit pas, ni ses séquences.</span>'
+    : PV.hidden?.has(v.id) ? '<span class="pvx-seq-meta pvx-hidden">Le joueur ne la voit pas : match pas ouvert à lui (Retours de match › Accès des joueurs).</span>' : '';
+  // Masquer au joueur (lmfc_v91.sql) : sans la migration, la colonne manque et le bouton aussi.
+  const maskBtn = manage && !PV.pick.on && 'masque' in v
+    ? `<button class="vp-card-mask${v.masque ? ' is-on' : ''}" type="button" data-pv-mask="${v.id}" aria-pressed="${!!v.masque}"
+        aria-label="${escapeHtml(`${v.masque ? 'Montrer au joueur' : 'Masquer au joueur'} la vidéo « ${v.titre || 'Vidéo'} »`)}" title="${v.masque ? 'Masquée au joueur : la montrer' : 'Masquer au joueur'}">${v.masque ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.7 5.1A10 10 0 0 1 22 12a13 13 0 0 1-1.7 2.7M6.6 6.6A13.5 13.5 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M2 2l20 20M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>' : '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'}</button>` : '';
   return `<article class="pvx-video${on ? ' is-picked' : ''}">
     <div class="pvx-video-head">
       <button type="button" class="pvx-video-open${pickVideos ? ' is-pickable' : ''}" ${pickVideos
@@ -162,6 +167,7 @@ function pvVideo(v) {
           ${hidden}
         </span>
       </button>
+      ${maskBtn}
       ${manage && !PV.pick.on ? `<button class="vp-card-del" type="button" data-pv-del="${v.id}" aria-label="Supprimer la vidéo « ${escapeHtml(v.titre)} »" title="Supprimer la vidéo">✕</button>` : ''}
     </div>
     ${pickVideos ? '' : `<button type="button" class="pvx-fold" data-pv-fold="${v.id}" aria-expanded="${open}"${seqs.length ? '' : ' disabled'}>
@@ -262,6 +268,8 @@ function pvClick(e) {
   }
   const del = e.target.closest('[data-pv-del]');
   if (del) return pvDeleteVideos([Number(del.dataset.pvDel)]);
+  const mask = e.target.closest('[data-pv-mask]');
+  if (mask) return pvMask(Number(mask.dataset.pvMask), mask);
   const open = e.target.closest('[data-pv-open]');
   if (open) {
     const v = PV.videos.find(x => x.id === Number(open.dataset.pvOpen));
@@ -275,6 +283,23 @@ function pvClick(e) {
 }
 
 /* ---------- Actions groupées ---------- */
+/* Masquer au joueur, ou montrer à nouveau (lmfc_v91.sql) : la base décide. */
+async function pvMask(id, btn) {
+  const v = PV.videos.find(x => x.id === id);
+  if (!v) return;
+  btn.disabled = true;
+  const { data, error } = await sb.rpc('player_video_set_masque', { p_video: id, p_masque: !v.masque });
+  btn.disabled = false;
+  if (error) {
+    console.error('Vidéo non masquée', id, error);
+    return toast(error.code === 'PGRST202' ? updateNeeded('lmfc_v91.sql') : error.message, 'error');
+  }
+  v.masque = data === true;
+  toast(v.masque ? `« ${v.titre || 'Vidéo'} » masquée : ${pvName(PV.player)} ne la voit plus.` : `« ${v.titre || 'Vidéo'} » de nouveau visible par ${pvName(PV.player)}.`, 'success');
+  pvRender();
+  PV.onChange?.();
+}
+
 function pvCompile() {
   const seqs = PV.pick.ids.map(id => PV.seqs.find(s => s.id === id)).filter(Boolean);
   if (!seqs.length) return;

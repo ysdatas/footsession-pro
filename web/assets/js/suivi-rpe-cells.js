@@ -56,6 +56,9 @@ const srAway = (s, p) => (SR.rpe.has(srKey(s.key, p.id)) ? null : srOthers(s, p)
 const srDups = (s, p) => (SR.rpe.has(srKey(s.key, p.id)) ? srOthers(s, p) : []);
 const srAwayTeam = (w) => w.other_team || w.other_label || 'autre équipe';
 
+/* Noté « Blessé » à cette séance (d'office, lmfc_v82.sql, ou par le staff) : case rouge à la place de « abs. ». */
+const srBlesse = (s, p) => SR.att.get(srKey(s.key, p.id))?.statut === 'blesse';
+
 /* État d'une case : { v, staff, dup } réponse ; 'miss' attendue et absente ; 'wait' attendue, délai pas fini ; 'abs' absence enregistrée ;
    'away' attendu ici mais noté à une autre séance de la demi-journée ; null pas concerné (rien, même s'il a répondu ailleurs). */
 function srCell(s, p) {

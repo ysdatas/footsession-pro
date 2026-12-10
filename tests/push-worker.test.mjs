@@ -68,6 +68,7 @@ const received = [];
 const TAKE = {};   // réponses de calendar_notifs_take par jeton
 const SORE = {};   // réponses de soreness_notifs_take par jeton
 const CHAT = {};   // réponses de message_notifs_take par jeton
+const CLUB_CHAT = {};   // réponses de club_message_notifs_take (lmfc_v92.sql)
 const CRON = { secret: 'c'.repeat(64), calls: [] };   // rehab_reminders_due / _gone (lmfc_v88.sql)
 const REMIND = {};   // rpe_remind_take : réponse ou refus de la base, puis ce que le Worker lui renvoie
 
@@ -110,6 +111,9 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (u.pathname === '/rest/v1/rpc/message_notifs_take') {   // lmfc_v87.sql : messages de réathlé de l'appelant
     return Response.json(CHAT[init.headers.authorization.replace('Bearer ', '')] || { messages: [] });
+  }
+  if (u.pathname === '/rest/v1/rpc/club_message_notifs_take') {   // lmfc_v92.sql : messagerie du club
+    return Response.json(CLUB_CHAT[init.headers.authorization.replace('Bearer ', '')] || { messages: [] });
   }
   if (u.pathname === '/rest/v1/rpc/remind_take') {   // lmfc_v59.sql : avis et vidéos, même circuit
     REMIND.fn = 'remind_take'; REMIND.args = JSON.parse(init.body);
@@ -210,6 +214,16 @@ r = await call('POST', '/api/push/message', { token: jwt(COACH), body: { title: 
 assert.deepEqual(await r.json(), { devices: 1, sent: 1, more: false }, 'les appareils renvoyés par la base');
 assert.deepEqual(received[0].msg, NOTE, 'texte de la base, jamais celui de la page');
 assert.deepEqual(await (await call('POST', '/api/push/message', { token: jwt(JOUEUR) })).json(), { devices: 0, sent: 0, more: false });
+
+/* ---------- Messagerie du club (lmfc_v92.sql) : même circuit, file à part ---------- */
+const CLUB_NOTE = { title: 'Nouveau message de Coach Martin', body: 'Ouvre Messages pour le lire.', url: 'mes-messages.html?c=4' };
+CLUB_CHAT[jwt(COACH)] = { messages: [{ ...CLUB_NOTE, subs: [{ id: 9, ...iphone }] }] };
+assert.equal((await call('POST', '/api/push/chat')).status, 401, 'sans connexion');
+received.length = 0;
+r = await call('POST', '/api/push/chat', { token: jwt(COACH), body: { title: 'texte de la page' } });
+assert.deepEqual(await r.json(), { devices: 1, sent: 1, more: false });
+assert.deepEqual(received[0].msg, CLUB_NOTE, 'texte de la base, jamais celui de la page');
+assert.deepEqual(await (await call('POST', '/api/push/chat', { token: jwt(JOUEUR) })).json(), { devices: 0, sent: 0, more: false });
 assert.equal((await call('POST', '/api/push/constructor', { token: jwt(COACH) })).status, 404, 'route inconnue');
 
 /* ---------- Rappels de réathlé (lmfc_v88.sql) : Cron Trigger, sans compte, secret CRON_SECRET ---------- */

@@ -23,6 +23,8 @@ const PLAYER_NAV = [
 /* Ma réathlé (lmfc_v84.sql) : dans le menu seulement si le joueur a des séances de réathlé
    (mémoire de l'appareil, relue une fois par onglet : rehabNavCheck) ; pas dans les onglets du bas. */
 const REHAB_NAV = ['ma-reathle', 'Ma réathlé', 'Réathlé', 'rehab'], REHAB_FLAG = 'lmfc-rehab';
+/* Messages (lmfc_v92.sql) : écrire au staff du club ; dans le menu, pas dans les onglets du bas. */
+const MSG_NAV = ['mes-messages', 'Messages', 'Messages', 'messages'];
 const rehabNavOn = () => { try { return localStorage.getItem(REHAB_FLAG) === '1'; } catch { return false; } };
 // Icônes : celles du menu du staff (NAV_IC, nav-mobile.js), une seule collection.
 const SIDEBAR_HTML = `
@@ -41,7 +43,7 @@ const SIDEBAR_HTML = `
 /* Rubrique du joueur : sa dernière adresse (la lecture d'une vidéo
    compte pour « Mes vidéos »). */
 function playerNavHref(key) {
-  if (!PLAYER_NAV.some(([k]) => k === key) && key !== REHAB_NAV[0]) return null;
+  if (!PLAYER_NAV.some(([k]) => k === key) && key !== REHAB_NAV[0] && key !== MSG_NAV[0]) return null;
   const pages = key === 'mes-videos' ? ['mes-videos', 'voir-video'] : [key];
   return (pages.includes(PAGE) ? lastUrl(key) : latestUrl(pages)) || key;
 }
@@ -63,7 +65,7 @@ function renderPlayerShell() {
   const sidebar = document.getElementById('sidebar');
   sidebar.querySelector('.brand')?.setAttribute('href', 'mon-espace');
   sidebar.querySelector('.nav').setAttribute('aria-label', 'Espace joueur');
-  sidebar.querySelector('.nav').innerHTML = [...PLAYER_NAV, ...(rehabNavOn() || page === REHAB_NAV[0] ? [REHAB_NAV] : [])].map(([key, long, , icon]) => {
+  sidebar.querySelector('.nav').innerHTML = [...PLAYER_NAV, MSG_NAV, ...(rehabNavOn() || page === REHAB_NAV[0] ? [REHAB_NAV] : [])].map(([key, long, , icon]) => {
     const on = key === page;
     return `<a class="nav-item${on ? ' active' : ''}" href="${key}" data-mem="${key}"${on ? ' aria-current="page"' : ''}>${navIc(icon)}<span>${long}</span></a>`;
   }).join('');

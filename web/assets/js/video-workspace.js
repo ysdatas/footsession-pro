@@ -19,6 +19,11 @@
    annotation non enregistrée est protégée, tout le montage se défait
    (↶) et se rétablit (↷).
 
+   Capsules à la suite : sous la vidéo source, « Enchaîner » lit les
+   séquences l'une après l'autre, sans pause ni flèche, comme une seule
+   vidéo (temps et durée comptés sur l'ensemble). Joueur : celles que
+   le staff a créées (import XML ou à la main), pas les siennes.
+
    readOnly (lecteur, consultation seule) : on regarde, image par image,
    au ralenti, en plein écran, habillage, analyse et retour du staff
    affichés ; aucune sélection, annotation, option, envoi ni retour, et
@@ -58,7 +63,7 @@ const VW_ICON = {
 const vwIc = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${VW_ICON[k]}</svg>`;
 const vwDate = (d) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 /* Ce qu'un compte en consultation seule peut faire : regarder. */
-const VW_VIEW_ACTS = new Set(['toggle', 'stop', 'nav-prev', 'nav-next', 'rate', 'fullscreen', 'frame-back', 'frame-fwd', 'precise', 'to-source', 'sheet-close']);
+const VW_VIEW_ACTS = new Set(['toggle', 'stop', 'chain', 'chain-stop', 'nav-prev', 'nav-next', 'rate', 'fullscreen', 'frame-back', 'frame-fwd', 'precise', 'to-source', 'sheet-close']);
 /* Liste des séquences sous la vidéo source : toucher une carte place la lecture à son début (rien ne s'ouvre) ;
    « Ouvrir » l'ouvre ; « Télécharger » en fait un fichier MP4 (video-compile.js, avec son habillage). */
 
@@ -76,7 +81,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   const staff = mode === 'staff';
   const tu = (toi, vous) => (staff ? vous : toi);   // le joueur est tutoyé, le staff vouvoyé
   const w = { seqs: [], cur: null, ui: 'view', sel: null, stopAt: null, holding: null, holdTimer: 0,
-    rate: 0, shownKey: null, precise: false, busy: false, save: '', fresh: null, at: null };
+    rate: 0, shownKey: null, precise: false, busy: false, save: '', fresh: null, at: null, chain: null };
 
   root.innerHTML = `
     <div class="vw${staff ? ' is-staff' : ''}">
@@ -86,6 +91,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
           <video id="playerVideo" playsinline preload="metadata" src="${escapeHtml(src)}"></video>
           <canvas class="vw-ink is-off"></canvas>
           <span class="vw-hold hidden" data-el="hold">Arrêt sur image</span>
+          <span class="vw-chainlbl hidden" data-el="chainlbl" aria-live="polite"></span>
           <input class="vw-textin hidden" data-el="textin" type="text" maxlength="60" autocomplete="off" enterkeyhint="done">
         </div>
         <div class="vw-panel" data-el="panel">
@@ -143,7 +149,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   const viewer = staff ? 'staff' : 'player';
   const selecting = () => w.ui === 'select' || w.ui === 'trim';
   const tl = createTimeline($w('[data-el="timeline"]'), {
-    onSeek: (t) => { endHold(); if (!vid.paused) vid.pause(); w.stopAt = null; seekTo(t); },
+    onSeek: (t) => { chainStop(); endHold(); if (!vid.paused) vid.pause(); w.stopAt = null; seekTo(t); },
     onTrim: (field, t, done) => {
       if (!w.sel) return;
       endHold(); if (!vid.paused) vid.pause(); w.stopAt = null;
@@ -230,9 +236,10 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
       syncSelText();
       return;
     }
-    if (readOnly) { box.innerHTML = ''; return; }
+    const chain = s ? '' : chainBtn();
+    if (readOnly) { box.innerHTML = chain; return; }
     if (!s) {
-      box.innerHTML = `<button class="btn btn-primary vw-cta" type="button" data-act="select">${vwIc('scissors')}<span>Sélectionner une portion</span></button>
+      box.innerHTML = `${chain}<button class="btn${chain ? '' : ' btn-primary'} vw-cta" type="button" data-act="select">${vwIc('scissors')}<span>Sélectionner une portion</span></button>
         <p class="vw-cta-hint">La portion choisie devient une nouvelle séquence. La vidéo source ne change pas.</p>`;
       return;
     }
@@ -246,6 +253,12 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
         ? `<button class="btn btn-primary" type="button" data-act="send">${vwIc('send')}<span>${st === 'modified' ? 'Renvoyer au staff' : 'Envoyer au staff'}</span></button>`
         : `<span class="vw-sent-line">${vwIc('check')}<span>Envoyée le ${escapeHtml(vwDate(s.submitted_at))} | ${SEQ_STATUS[st].label}</span></span>`}`;
   }
+  const chainBtn = () => {
+    const n = chainList().length;
+    if (n < 2) return '';
+    return w.chain ? `<button class="btn vw-cta" type="button" data-act="chain-stop">${vwIc('stop')}<span>Arrêter l’enchaînement</span></button>`
+      : `<button class="btn btn-primary vw-cta" type="button" data-act="chain">${vwIc('play')}<span>${staff ? 'Enchaîner les séquences' : 'Enchaîner les capsules'} (${n})</span></button>`;
+  };
   const clipCard = (s) => {
     const r = range(s), n = (s.drawings || []).length, name = s.label || 'Séquence';
     return `<div class="vw-clip${s.id === w.cur ? ' is-current' : ''}${s.id === w.at ? ' is-at' : ''}" data-clip="${s.id}">
@@ -353,7 +366,10 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     const f = selecting() ? null : frames().find(x => x.freeze && lastT < x.t && x.t <= t + .04);
     if (f) return hold(f);
     lastT = t;
-    if (w.stopAt !== null && t >= w.stopAt) { vid.pause(); w.stopAt = null; }
+    if (w.stopAt !== null && t >= w.stopAt) {
+      if (w.chain && w.chain.i < w.chain.list.length - 1) chainGo(w.chain.i + 1);   // capsule suivante, sans pause
+      else { vid.pause(); w.stopAt = null; if (w.chain) chainStop(); }
+    }
     paintAt(t, true); tl.setTime(t); syncTime();
     requestAnimationFrame(tick);
   }
@@ -383,6 +399,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   /* Une séquence se lit de son début à sa fin, comme une vidéo à part. */
   function togglePlay() {
     if (w.ui === 'annotate') return;
+    if (w.chain) return chainToggle();
     if (!vid.paused) { endHold(); return vid.pause(); }
     if (w.holding) { endHold(); return vid.play().catch(() => {}); }
     const r = playRange();
@@ -396,6 +413,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     b.setAttribute('aria-label', playing ? 'Pause' : 'Lecture');
   }
   function syncTime() {
+    if (w.chain) return chainTime();
     const t = vid.currentTime || 0, r = playRange();
     $w('[data-el="time"]').textContent = fmtT(r ? t - r.start : t);
     $w('[data-el="total"]').textContent = ` / ${fmtT(r ? r.end - r.start : vid.duration || 0)}`;
@@ -426,6 +444,55 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   vid.addEventListener('loadedmetadata', () => { render(); const r = range(); if (r && vid.currentTime < r.start) vid.currentTime = r.start; });
   // Toucher la vidéo : lecture / pause (pendant l'annotation, on dessine).
   vid.addEventListener('click', togglePlay);
+
+  /* ---------- Capsules à la suite (vue source) ---------- */
+  const chainList = () => w.seqs.filter(x => staff || x.created_by !== userId)
+    .sort((a, b) => a.start_sec - b.start_sec || a.id - b.id);
+  const seqLen = (x) => Number(x.end_sec) - Number(x.start_sec);
+  function chainMark() {
+    const c = w.chain?.list[w.chain.i], lbl = $w('[data-el="chainlbl"]');
+    w.at = c?.id ?? w.at;
+    root.querySelectorAll('.vw-clip.is-at').forEach(x => x.classList.remove('is-at'));
+    if (c) root.querySelector(`.vw-clip[data-clip="${c.id}"]`)?.classList.add('is-at');
+    lbl.classList.toggle('hidden', !c);
+    lbl.textContent = c ? `${w.chain.i + 1} / ${w.chain.list.length} · ${c.label || 'Séquence'}` : '';
+  }
+  function chainGo(i) {
+    const c = w.chain.list[i];
+    endHold();
+    w.chain.i = i; w.stopAt = Number(c.end_sec); lastT = Number(c.start_sec) - .01;
+    vid.currentTime = Number(c.start_sec);
+    chainMark(); syncTime();
+    if (vid.paused) vid.play().catch(() => {});
+  }
+  function chainStart() {
+    const list = chainList();
+    if (!list.length || cur()) return;
+    w.chain = { list, i: 0 };
+    renderActions();
+    chainGo(0);
+  }
+  function chainStop() {
+    if (!w.chain) return;
+    w.chain = null; w.stopAt = null;
+    chainMark(); renderActions(); syncTime();
+  }
+  function chainToggle() {
+    if (!vid.paused) return vid.pause();
+    const c = w.chain.list[w.chain.i], t = vid.currentTime;
+    if (t < Number(c.start_sec) - .05 || t >= Number(c.end_sec) - .05) return chainGo(w.chain.i);
+    w.stopAt = Number(c.end_sec);
+    vid.play().catch(() => {});
+  }
+  /* Temps et durée sur l'ensemble des capsules : une seule vidéo pour celui qui regarde. */
+  function chainTime() {
+    const L = w.chain.list, c = L[w.chain.i];
+    const before = L.slice(0, w.chain.i).reduce((a, x) => a + seqLen(x), 0);
+    const at = before + Math.min(Math.max(vid.currentTime - Number(c.start_sec), 0), seqLen(c));
+    $w('[data-el="time"]').textContent = fmtT(at);
+    $w('[data-el="total"]').textContent = ` / ${fmtT(L.reduce((a, x) => a + seqLen(x), 0))}`;
+    $w('[data-el="ptime"]').textContent = fmtTP(at);
+  }
 
   function step(dir) {
     endHold(); vid.pause(); w.stopAt = null;
@@ -571,6 +638,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   };
   function enter(seq, ui = 'view', annotFrame = null) {
     if (w.ui === 'annotate' && ui !== 'annotate') annot?.stop();
+    if (w.chain) { w.chain = null; chainMark(); }
     closeSheet();
     endHold(); if (!vid.paused) vid.pause(); w.stopAt = null;
     const prev = w.cur;
@@ -710,6 +778,9 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     const seek = e.target.closest('[data-seek]');
     if (seek) {   // la lecture va au début de la séquence, dans la vidéo source ; rien ne s'ouvre
       const s = w.seqs.find(x => x.id === Number(seek.dataset.seek)); if (!s) return;
+      const ci = w.chain ? w.chain.list.findIndex(x => x.id === s.id) : -1;
+      if (ci >= 0) return chainGo(ci);   // pendant l'enchaînement : reprendre à cette capsule
+      chainStop();
       endHold(); if (!vid.paused) vid.pause(); w.stopAt = null;
       seekTo(Number(s.start_sec));
       w.at = s.id;
@@ -740,6 +811,9 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     if (!act) return;
     const s = cur();
     if (act === 'toggle') return togglePlay();
+    if (act === 'chain') return chainStart();
+    if (act === 'chain-stop') { vid.pause(); return chainStop(); }
+    if (act === 'stop' && w.chain) { vid.pause(); chainStop(); vid.currentTime = 0; return; }
     if (act === 'stop') { endHold(); vid.pause(); w.stopAt = null; vid.currentTime = playRange()?.start ?? 0; return; }
     if (act === 'nav-prev' || act === 'nav-next') return nav?.onStep(act === 'nav-next' ? 1 : -1);
     if (act === 'rate') return cycleRate();

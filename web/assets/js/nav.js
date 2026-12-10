@@ -28,6 +28,7 @@ const NAV_ITEMS = [
   { key: 'rehab',       href: 'reathletisation', label: 'Réathlé',          roles: ['admin', REHAB] },   // statut « Blessé » (lmfc_v81.sql)
   { key: 'players',     href: 'players',        label: 'Joueurs',           roles: [...ALL_STAFF, VIDEO_ANALYST, READER, REHAB] },
   { key: 'calendar',    href: 'calendrier',     label: 'Calendrier',        roles: COACH_INTERFACE },   // après les 4 onglets du téléphone (lmfc_v28.sql)
+  { key: 'messages',    href: 'messages',       label: 'Messages',          roles: [...COACH_INTERFACE, REHAB] },   // messagerie du club (lmfc_v92.sql), jamais le lecteur
   { key: 'rpe',         href: 'suivi-rpe',      label: 'Suivi RPE',         roles: COACH_INTERFACE },   // ressenti des joueurs (lmfc_v29.sql)
   { key: 'performance', href: 'comparaison',    label: 'Performance',       roles: [...ALL_STAFF, VIDEO_ANALYST, READER] },
   { key: 'videos',      href: 'videos',         label: 'Vidéos joueurs',    roles: [...STAFF_ROLES, VIDEO_ANALYST, READER] },

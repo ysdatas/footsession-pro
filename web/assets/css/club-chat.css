@@ -1,0 +1,40 @@
+/* Messagerie du club (lmfc_v92.sql, club-chat.js) : messages.html (staff) et
+   mes-messages.html (joueur). Reprend la messagerie de réathlé (rehab-chat.css :
+   fil, saisie, liste) ; conversations à gauche, la conversation à droite ;
+   téléphone : l'une ou l'autre. Hauteur réservée : rien ne bouge au chargement. */
+.cc { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 16px; align-items: start; }
+.cc-side { display: grid; gap: 10px; }
+.cc-new { width: 100%; justify-content: center; min-height: 44px; }
+.cc-extra { display: block; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  color: var(--text-secondary); text-decoration: none; font-size: var(--fs-sm); }
+.cc-extra:hover, .cc-extra:focus-visible { color: var(--text-primary); border-color: var(--gold-border, var(--gold)); }
+.cc-convs { list-style: none; margin: 0; padding: 0; height: min(64vh, 600px); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.cc-main { min-height: min(64vh, 600px); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; }
+.cc-pick { margin: 0; padding: 40px 16px; text-align: center; color: var(--text-secondary); }
+.cc-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+.cc-title { flex: 1; min-width: 0; }
+.cc-title h2 { margin: 0; overflow-wrap: anywhere; }
+.cc-title p { margin: 2px 0 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.cc-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.cc-back { display: none; }
+.cc .rc-list { height: min(52vh, 470px); }
+
+/* Choisir à qui écrire (club-chat-people.js) */
+.ccp { width: min(520px, 96vw); }
+.ccp input[type="search"] { width: 100%; margin-bottom: 8px; }
+.ccp-list { max-height: min(46vh, 380px); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 0; margin-bottom: 10px; }
+.ccp-sep { margin: 8px 12px 4px; font-size: var(--fs-xs); color: var(--text-secondary); }
+.ccp-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer; }
+.ccp-row:hover { background: var(--bg-hover); }
+.ccp-row input { margin: 0; accent-color: var(--gold); }
+.ccp-row span { display: grid; min-width: 0; }
+.ccp-row small { color: var(--text-secondary); font-size: var(--fs-xs); }
+
+@media (max-width: 760px) {
+  .cc { grid-template-columns: 1fr; }
+  .cc.is-open .cc-side { display: none; }
+  .cc:not(.is-open) .cc-main { display: none; }
+  .cc-back { display: inline-flex; }
+  .cc-convs { height: auto; max-height: none; }
+  .cc-main { min-height: 0; padding: 8px; }
+}

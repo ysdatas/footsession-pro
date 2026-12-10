@@ -111,6 +111,15 @@
           </section>
         </div>
 
+        <!-- Suivi blessure (lmfc_v90.sql) : dates seulement, la blessure en cours suit le statut « Blessé » -->
+        <section class="card bl-card hidden" id="blessuresCard">
+          <div class="section-head">
+            <div><h2>Suivi blessure</h2><p class="text-muted" data-bl-sum>Chargement…</p></div>
+            <button class="btn btn-sm hidden" type="button" data-bl-add>+ Antécédent</button>
+          </div>
+          <div data-bl-list></div>
+        </section>
+
         <section class="card pf-program hidden" id="programCard">
           <div class="section-head">
             <div><h2>Programme terrain</h2><p class="text-muted">Visible par le joueur.</p></div>
@@ -463,6 +472,7 @@
   <script src="assets/js/player-exterieur.js"></script>   <!-- joueurs extérieurs (lmfc_v54.sql) -->
   <script src="assets/js/perf-measure-edit.js"></script>   <!-- modifier / supprimer une mesure -->
   <script src="assets/js/player-blesse.js"></script>   <!-- statut « Blessé » (lmfc_v81.sql) -->
+  <script src="assets/js/player-blessures.js"></script>   <!-- suivi blessure (lmfc_v90.sql) -->
   <script src="assets/js/rehab-chat.js"></script>   <!-- messages de réathlé (lmfc_v87.sql) -->
   <script src="assets/js/player-performance-page.js"></script>
   <script src="assets/js/excel-import.js"></script>

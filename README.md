@@ -442,6 +442,24 @@ staff les partage. Ce n'est plus « un coach ne voit que ses données ».
                                            tranches, video_watch_curve() (témoin) ; club_player_directory(),
                                            player_join_team() (le coach ajoute un joueur du club à son équipe) ;
                                            après lmfc_v83.sql ; retour arrière : lmfc_v89_retour.sql
+108. supabase/lmfc_v90.sql                 suivi des blessures, dates seulement : player_blessures (début, fin ; une
+                                           en cours au plus), tenue par le statut « Blessé » (posé, date changée,
+                                           levé) ; antécédents : player_blessure_save(), player_blessure_delete() ;
+                                           player_blessures_list() (témoin : durée, séances « Blessé ») ; après
+                                           lmfc_v89.sql ; retour arrière : lmfc_v90_retour.sql
+109. supabase/lmfc_v91.sql                 masquer une vidéo au joueur : player_videos.masque (règle restrictive
+                                           player_videos_masque : le joueur ne la lit plus, ni ses séquences, le
+                                           Worker ne la signe plus) ; player_video_set_masque() (témoin ; staff
+                                           vidéo qui modifie ce joueur) ; my_matches() l'écarte ; après
+                                           lmfc_v90.sql ; retour arrière : lmfc_v91_retour.sql
+110. supabase/lmfc_v92.sql                 messagerie du club : club_conversations (à deux ou en groupe),
+                                           club_conversation_members, club_messages (texte seul) ; staff entre eux
+                                           et avec les joueurs qu'il voit, joueur vers le staff, jamais le lecteur
+                                           (club_msg_can_reach) ; club_conversation_start/add/leave/rename/read,
+                                           club_message_retire, club_conversations_list() (témoin), club_unread(),
+                                           club_message_directory() ; Realtime ; club_message_notifs_take()
+                                           (Worker /api/push/chat) ; après lmfc_v91.sql ; retour arrière :
+                                           lmfc_v92_retour.sql
 ```
 
 ### `lmfc_v24.sql` + `lmfc_v25.sql` — bibliothèque vidéo
@@ -1487,6 +1505,12 @@ Droits : lire = pouvoir lire la ligne `player_videos` (RLS) ; envoyer ou supprim
 
 ### Notifications (une seule fois)
 
+Vitesse de lecture : le lien signé garde la même échéance pendant une heure (arrondie à l'heure,
+6 à 7 h de validité), donc le navigateur réutilise ce qu'il a déjà chargé, et `videoUrls` le
+reprend sans rappeler le Worker tant qu'il vaut encore 15 min. Le Worker garde la vidéo par
+tranches de 8 Mo dans le cache Cloudflare (`worker/video-cache.js`, `caches.default`) :
+démarrage et sauts servis sans R2 dès qu'une tranche a déjà été lue dans ce centre de données
+(en-tête `x-video-cache: hit`). Rien à configurer ; le téléchargement (`?dl=1`) passe toujours par R2.
 1. Passer `supabase/lmfc_v16.sql`.
 2. **Workers → footsession-pro → Settings → Variables and Secrets** → **Add** → type
    **Secret**, nom `VAPID_PRIVATE_KEY`, valeur = la clé privée qui va avec

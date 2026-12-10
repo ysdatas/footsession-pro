@@ -10,6 +10,16 @@
 .perf-blesse { display: inline-flex; align-items: center; margin-left: 4px; }
 .perf-blesse:empty { display: none; }
 
+/* Suivi blessure sur la fiche (lmfc_v90.sql) */
+.bl-card { margin-top: 16px; }
+.bl-wrap { overflow-x: auto; }
+.bl-table td { vertical-align: middle; }
+.bl-table .is-num { text-align: right; font-family: var(--font-num); white-space: nowrap; }
+.bl-table .bl-acts { text-align: right; white-space: nowrap; }
+.bl-table .bl-acts .btn + .btn { margin-left: 6px; }
+.bl-dates { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
+.bl-dates label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px; font-size: var(--fs-sm); color: var(--text-secondary); }
+
 /* Page Réathlé (reathletisation) */
 .rehab-filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
 .rehab-filters input { flex: 1 1 240px; max-width: 360px; }

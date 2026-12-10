@@ -7,6 +7,8 @@
                                 vers le staff qui le suit
      POST /api/push/message   → messages de réathlé de l'appelant (lmfc_v87.sql) :
                                 la base choisit les destinataires, sans le texte
+     POST /api/push/chat      → messages de l'appelant dans la messagerie du club
+                                (lmfc_v92.sql), même circuit
      POST /api/push/rpe  { kind, id, players } → relance RPE (lmfc_v50.sql) : la
                                 base choisit les destinataires, le Worker livre
      POST /api/push/remind { kind, id, players } → relance d'avis (id : le match)
@@ -95,11 +97,13 @@ async function send(request, env) {
    chacun par appel (sous les 50 sous-requêtes) ; more : la page rappelle. */
 /* Messages préparés par la base pour CET appelant (rien ne vient de la page) :
    ses changements du calendrier (lmfc_v30.sql), ou l'alerte courbatures du
-   joueur, vers le staff qui le suit (lmfc_v35.sql), ses messages de réathlé (lmfc_v87.sql). */
+   joueur, vers le staff qui le suit (lmfc_v35.sql), ses messages de réathlé (lmfc_v87.sql)
+   ou de la messagerie du club (lmfc_v92.sql). */
 const QUEUES = {
   calendar: ['calendar_notifs_take', { p_max: 12 }, 'Notifications du calendrier indisponibles.'],
   soreness: ['soreness_notifs_take', {}, 'Alerte courbatures indisponible.'],
   message: ['message_notifs_take', {}, 'Notification de message indisponible.'],
+  chat: ['club_message_notifs_take', {}, 'Notification de message indisponible.'],
 };
 async function queued(request, env, route) {
   const token = tokenOf(request);

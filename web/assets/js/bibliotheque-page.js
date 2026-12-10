@@ -33,7 +33,28 @@ const libPage = { profile: null, browser: null, addTags: [], ctrl: null };
   });
   const deep = Number(takeUrlParam('item'));   // lien d'un procédé : sert une fois (app.js)
   if (deep) openLibItem(deep);
+  // Rubrique « Matchs » : le staff qui lit les vidéos joueurs (lmfc_v41.sql, can_read_videos).
+  const kinds = document.getElementById('libKind');
+  kinds.classList.toggle('hidden', !['admin', 'coach', 'analyste', 'lecteur'].includes(p.role));
+  if (!kinds.classList.contains('hidden') && new URLSearchParams(location.search).get('vue') === 'matchs') showLibKind('matchs');
 })();
+
+/* Séances (procédés) ⇄ Matchs ; ?vue=matchs garde la rubrique au rechargement. */
+function showLibKind(kind) {
+  const matchs = kind === 'matchs';
+  document.querySelectorAll('#libKind [data-lib-kind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.libKind === kind)));
+  document.getElementById('libBrowser').classList.toggle('hidden', matchs);
+  document.getElementById('libMatches').classList.toggle('hidden', !matchs);
+  document.querySelector('.page-actions').classList.toggle('hidden', matchs);
+  const u = new URL(location.href);
+  if (matchs) u.searchParams.set('vue', 'matchs'); else u.searchParams.delete('vue');
+  history.replaceState(null, '', u);
+  if (matchs) mountLibMatches(document.getElementById('libMatches'));
+}
+document.getElementById('libKind').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-lib-kind]');
+  if (b) showLibKind(b.dataset.libKind);
+});
 
 const libReload = () => libPage.browser?.reload();
 document.getElementById('btnLibTags').addEventListener('click', () => openTagManager(libReload));

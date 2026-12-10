@@ -113,7 +113,7 @@ function srRespCard(s, j) {
     const st = srStatus(c);
     const rpe = c?.v ? `<td class="is-num" data-sort="${Number(c.v)}"><span class="sr-resp-rpe" style="--rpe:${rpeColor(c.v)}" title="${escapeHtml(rpeLabel(c.v))}">${c.v}</span></td>`
       : `<td class="is-num" data-grp="${SR_STATUS[st][0]}"><span class="sr-resp-none sr-st-${st}"${c === 'away' ? ` title="${escapeHtml(srAway(s, p).other_rpe == null ? srAway(s, p).other_label : `RPE donné avec ${srAway(s, p).other_label}`)}"` : ''}>${
-        c === 'abs' ? 'abs.' : c === 'away' ? (srAway(s, p).other_rpe == null ? `groupe ${escapeHtml(srAwayTeam(srAway(s, p)))}` : `en ${escapeHtml(srAwayTeam(srAway(s, p)))} · ${srAway(s, p).other_rpe}`) : c === 'wait' ? 'en attente' : '—'}</span></td>`;
+        c === 'abs' ? (srBlesse(s, p) ? '<b class="sr-blesse-txt">Blessé</b>' : 'abs.') : c === 'away' ? (srAway(s, p).other_rpe == null ? `groupe ${escapeHtml(srAwayTeam(srAway(s, p)))}` : `en ${escapeHtml(srAwayTeam(srAway(s, p)))} · ${srAway(s, p).other_rpe}`) : c === 'wait' ? 'en attente' : '—'}</span></td>`;
     const avis = s.match ? SR_AVIS.map(([k]) => srRespCell({ type: 'textarea', required: false }, fb.get(p.id), fb.get(p.id)?.[k])) : [];
     const more = qs.map(({ form, q }) => { const r = extra.find(x => x.player_id === p.id && x.form_id === form); return srRespCell(q, r, r?.answers?.[q.id]); });
     return `<tr data-st="${st}"><th scope="row" data-sort="${escapeHtml(playerFullName(p).toLocaleLowerCase('fr'))}">${srRespWho(p)}</th>${rpe}${[...avis, ...more].join('')}</tr>`;
