@@ -13,6 +13,9 @@
                                 ou de vidéos (id : null), lmfc_v59.sql, même circuit ;
                                 courbatures du jour (id : null) ou formulaire (id : le
                                 formulaire), lmfc_v79.sql
+     reminders(env) (Cron Trigger, toutes les 15 minutes) → rappels des séances de
+                                réathlé (lmfc_v88.sql) : la veille à 20 h et 2 h avant ;
+                                sans compte connecté, la base n'accepte que CRON_SECRET
    L'envoi libre est réservé à l'administrateur du club. Celui du
    calendrier ne prend rien de la page : la base (lmfc_v30.sql) a préparé
    les messages et les destinataires de SES changements. Joueurs et appareils
@@ -21,8 +24,8 @@
    (RFC 8291, aes128gcm) et signé par la clé du serveur (VAPID,
    RFC 8292), avec WebCrypto seulement.
    Configuration : var VAPID_PUBLIC_KEY (wrangler.jsonc, publique) et
-   secret VAPID_PRIVATE_KEY (tableau de bord Cloudflare, jamais dans le
-   code). Changer de clés oblige chaque appareil à se réabonner.
+   secrets VAPID_PRIVATE_KEY et CRON_SECRET (tableau de bord Cloudflare,
+   jamais dans le code). Changer de clés oblige chaque appareil à se réabonner.
    ============================================================ */
 import { fail, ConfigError, tokenOf, supabase, b64u, unb64u } from './common.js';
 
@@ -105,11 +108,34 @@ async function queued(request, env, route) {
   const [fn, args, down] = QUEUES[route];
   const out = await supabase(env, token, `/rest/v1/rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) });
   if (!out) return fail(502, down);
-  const list = (out.messages || []).flatMap(m => (m.subs || []).map(sub => ({ sub,
-    msg: { title: String(m.title).slice(0, 80), body: String(m.body).slice(0, 300), url: URL_RE.test(m.url || '') ? m.url : 'index.html' } })))
-    .slice(0, MAX_DEVICES);
+  const list = toDevices(out.messages);
   const { results } = await deliver(env, token, list);
   return Response.json({ devices: list.length, sent: results.filter(r => r === 'ok').length, more: !!out.more });
+}
+const toDevices = (messages) => (messages || []).flatMap(m => (m.subs || []).map(sub => ({ sub,
+  msg: { title: String(m.title).slice(0, 80), body: String(m.body).slice(0, 300), url: URL_RE.test(m.url || '') ? m.url : 'index.html' } })))
+  .slice(0, MAX_DEVICES);
+
+/* Rappels de réathlé (lmfc_v88.sql), lancés par le Cron Trigger (wrangler.jsonc), sans
+   compte connecté : clé publique seule, et le secret CRON_SECRET, que la base compare à son
+   empreinte. La base choisit, note et prépare les rappels (12 au plus, 3 appareils chacun :
+   sous les 50 sous-requêtes) ; les suivants partent au passage suivant. */
+export async function reminders(env) {
+  if (!env.CRON_SECRET) {
+    console.warn('Rappels de réathlé : secret CRON_SECRET absent (Workers > footsession-pro > Settings > Variables and Secrets).');
+    return { devices: 0, sent: 0 };
+  }
+  publicKey(env);
+  const rpc = async (fn, args) => {
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: 'POST', body: JSON.stringify({ p_secret: env.CRON_SECRET, ...args }),
+      headers: { apikey: env.SUPABASE_KEY, 'content-type': 'application/json' } });
+    if (!r.ok) throw new Error(`Rappels de réathlé : ${fn} ${r.status} ${await r.text()}`);
+    return r.json();
+  };
+  const out = await rpc('rehab_reminders_due', { p_max: 12 });
+  const list = toDevices(out.messages);
+  const { results, gone } = await deliver(env, null, list, (ids) => rpc('rehab_reminders_gone', { p_ids: ids }));
+  return { devices: list.length, sent: results.filter(r => r === 'ok').length, gone, more: !!out.more };
 }
 
 /* Relance RPE : la base vérifie droits, joueurs, délai et doublons, trace la relance
@@ -143,8 +169,8 @@ async function remind(request, env, { fn, kinds, idOk }) {
 }
 
 /* Chaque appareil reçoit son message, chiffré pour lui et signé (VAPID).
-   Un appareil désabonné (404, 410) est effacé si le jeton le permet (admin). */
-async function deliver(env, token, list) {
+   Un appareil désabonné (404, 410) est effacé si le jeton le permet (admin), ou par drop. */
+async function deliver(env, token, list, drop = (ids) => supabase(env, token, `/rest/v1/push_subscriptions?id=in.(${ids.join(',')})`, { method: 'DELETE' })) {
   const key = list.length && await signingKey(env);
   const headers = new Map();   // une signature par service d'envoi (Apple, Google…)
   const results = await Promise.all(list.map(async ({ sub: s, msg }) => {
@@ -163,7 +189,7 @@ async function deliver(env, token, list) {
     return 'fail';
   }));
   const gone = list.filter((_, i) => results[i] === 'gone').map(x => x.sub.id);
-  if (gone.length) await supabase(env, token, `/rest/v1/push_subscriptions?id=in.(${gone.join(',')})`, { method: 'DELETE' });
+  if (gone.length) await drop(gone);
   return { results, gone: gone.length };
 }
 

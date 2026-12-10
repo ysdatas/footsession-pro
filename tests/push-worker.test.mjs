@@ -6,7 +6,7 @@
    Lancement : node tests/push-worker.test.mjs */
 import assert from 'node:assert/strict';
 import worker from '../worker/index.js';
-import { encrypt } from '../worker/push.js';
+import { encrypt, reminders } from '../worker/push.js';
 import { b64u, unb64u } from '../worker/common.js';
 
 const S = crypto.subtle;
@@ -68,6 +68,7 @@ const received = [];
 const TAKE = {};   // réponses de calendar_notifs_take par jeton
 const SORE = {};   // réponses de soreness_notifs_take par jeton
 const CHAT = {};   // réponses de message_notifs_take par jeton
+const CRON = { secret: 'c'.repeat(64), calls: [] };   // rehab_reminders_due / _gone (lmfc_v88.sql)
 const REMIND = {};   // rpe_remind_take : réponse ou refus de la base, puis ce que le Worker lui renvoie
 
 globalThis.fetch = async (url, init = {}) => {
@@ -89,6 +90,13 @@ globalThis.fetch = async (url, init = {}) => {
     return new Response('', { status: 201 });
   }
   assert.equal(init.headers.apikey, 'cle-publique');
+  if (u.pathname.startsWith('/rest/v1/rpc/rehab_reminders_')) {   // lmfc_v88.sql : sans compte, le secret seul
+    assert.equal(init.headers.authorization, undefined, 'aucun jeton de compte');
+    const args = JSON.parse(init.body);
+    CRON.calls.push([u.pathname.split('/').pop(), args]);
+    if (args.p_secret !== CRON.secret) return Response.json({ code: '42501', message: 'Refusé.' }, { status: 403 });
+    return Response.json(u.pathname.endsWith('_due') ? CRON.out : args.p_ids.length);
+  }
   const who = TOKENS[init.headers.authorization.replace('Bearer ', '')];
   if (!who) return new Response('{"message":"JWT expired"}', { status: 401 });
   const inList = (k) => (u.searchParams.get(k) || '').replace(/^in\.\(|\)$/g, '').split(',');
@@ -204,6 +212,28 @@ assert.deepEqual(received[0].msg, NOTE, 'texte de la base, jamais celui de la pa
 assert.deepEqual(await (await call('POST', '/api/push/message', { token: jwt(JOUEUR) })).json(), { devices: 0, sent: 0, more: false });
 assert.equal((await call('POST', '/api/push/constructor', { token: jwt(COACH) })).status, 404, 'route inconnue');
 
+/* ---------- Rappels de réathlé (lmfc_v88.sql) : Cron Trigger, sans compte, secret CRON_SECRET ---------- */
+const RAPPEL = { title: 'Séance de réathlé demain', body: 'Genou, à 10 h 30 · Salle 2', url: 'ma-reathle.html' };
+CRON.out = { messages: [{ ...RAPPEL, subs: [{ id: 1, ...iphone }, { id: 30, ...ancien }] }, { ...RAPPEL, url: 'https://ailleurs.test/', subs: [{ id: 4, ...monTel }] }], more: true };
+assert.deepEqual(await reminders(env), { devices: 0, sent: 0 }, 'secret absent : rien, sans erreur');
+assert.equal(CRON.calls.length, 0, 'secret absent : la base n’est pas appelée');
+received.length = 0;
+assert.deepEqual(await reminders({ ...env, CRON_SECRET: CRON.secret }), { devices: 3, sent: 2, gone: 1, more: true });
+assert.deepEqual(CRON.calls, [['rehab_reminders_due', { p_secret: CRON.secret, p_max: 12 }], ['rehab_reminders_gone', { p_secret: CRON.secret, p_ids: [30] }]],
+  'la file, puis l’appareil désabonné, avec le secret');
+assert.deepEqual(received.map(x => x.msg), [RAPPEL, { ...RAPPEL, url: 'index.html' }], 'texte de la base ; lien externe refusé');
+await assert.rejects(reminders({ ...env, CRON_SECRET: 'd'.repeat(64) }), /rehab_reminders_due 403/, 'mauvais secret : la base refuse, rien n’est envoyé');
+CRON.out = { messages: [], more: false };
+CRON.calls.length = 0;
+assert.deepEqual(await reminders({ ...env, CRON_SECRET: CRON.secret }), { devices: 0, sent: 0, gone: 0, more: false });
+assert.equal(CRON.calls.length, 1, 'rien à envoyer : un seul appel');
+const waits = [];
+await worker.scheduled({ cron: '*/15 * * * *' }, { ...env, CRON_SECRET: CRON.secret }, { waitUntil: (p) => waits.push(p) });
+await Promise.all(waits);
+assert.deepEqual([waits.length, CRON.calls.length], [1, 2], 'Cron Trigger : scheduled() lance les rappels');
+await worker.scheduled({}, { ...env, CRON_SECRET: 'd'.repeat(64) }, { waitUntil: (p) => waits.push(p) });
+await assert.doesNotReject(Promise.all(waits), 'refus de la base : écrit dans les journaux, sans planter le Worker');
+
 /* ---------- Relance RPE (lmfc_v50.sql) : la base décide, le Worker livre et rend compte ---------- */
 const RPE = { title: 'Note ton effort (RPE)', body: 'Entraînement du 10/11 : ton RPE n’est pas encore renseigné.', url: 'mon-espace.html?rpe=s42' };
 const REM = { kind: 'seance', id: 42, players: [10, 11, 12] };
@@ -255,4 +285,4 @@ assert.deepEqual([r.status, REMIND.fn, REMIND.args], [200, 'remind_take', { p_ki
 r = await call('POST', '/api/push/remind', { token: jwt(COACH), body: { kind: 'formulaire', id: 7, players: [10] } });
 assert.deepEqual([r.status, REMIND.args.p_kind, REMIND.args.p_id], [200, 'formulaire', 7], 'formulaire : son identifiant');
 
-console.log('push-worker : OK (RFC 8291, VAPID, droits, nettoyage, calendrier, courbatures, relances RPE, avis, vidéos, courbatures, formulaires)');
+console.log('push-worker : OK (RFC 8291, VAPID, droits, nettoyage, calendrier, courbatures, relances RPE, avis, vidéos, courbatures, formulaires, rappels de réathlé)');

@@ -2,7 +2,8 @@
    LMFC Performance — Worker Cloudflare : vidéos sur R2.
    Le site reste statique (web/, servi tel quel) ; ce Worker ne
    répond qu'aux adresses /api/videos/… (et /api/push/… :
-   notifications, worker/push.js) :
+   notifications, worker/push.js ; son Cron Trigger envoie les rappels
+   de réathlé, même fichier) :
      POST   /api/videos/sign          { paths } → liens de lecture (6 h)
      GET    /api/videos/file/<chemin>?e=&s=   → lecture (Range : Safari)
      PUT    /api/videos/file/<chemin>         → envoi (staff vidéo du club)
@@ -24,7 +25,7 @@
    ============================================================ */
 
 import { fail, ConfigError, tokenOf, supabase, b64u, unb64u } from './common.js';
-import { push } from './push.js';
+import { push, reminders } from './push.js';
 
 const TTL = 6 * 3600;                    // validité d'un lien de lecture (s)
 const MAX_BYTES = 95 * 1024 * 1024;      // une requête : le Worker gratuit refuse au-delà de 100 Mo
@@ -60,6 +61,10 @@ export default {
       if (e instanceof ConfigError) return fail(503, `${what} : prévenez l’administrateur du club.`);
       return fail(500, p ? 'Erreur du serveur de notifications.' : 'Erreur du serveur vidéo.');
     }
+  },
+  // Cron Trigger (wrangler.jsonc) : rappels des séances de réathlé (worker/push.js, lmfc_v88.sql).
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(reminders(env).catch(e => console.error('Rappels de réathlé :', e)));
   },
 };
 

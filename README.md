@@ -429,6 +429,12 @@ staff les partage. Ce n'est plus « un coach ne voit que ses données ».
                                            (publication supabase_realtime) ; notification « message reçu »
                                            (message_notifs_take, /api/push/message, sans le texte) ; après
                                            lmfc_v86.sql ; retour arrière : lmfc_v87_retour.sql (messages perdus)
+106. supabase/lmfc_v88.sql                 rappels des séances de réathlé : la veille à 20 h et 2 h avant (heure
+                                           de Paris), envoyés par le Cron Trigger du Worker toutes les 15 minutes
+                                           (rehab_reminders_due, secret CRON_SECRET, empreinte seule en base :
+                                           cron_keys, cron_secret_set depuis le SQL Editor) ; rehab_reminders
+                                           (rappels envoyés) ; après lmfc_v87.sql ; témoin : rehab_reminders_due
+                                           ; retour arrière : lmfc_v88_retour.sql
 107. supabase/lmfc_v89.sql                 vidéo d'un match visible du joueur seulement si le match lui est ouvert
                                            (Accès des joueurs : player_videos_match_open, video_sequences_match_open) ;
                                            match_videos_hidden() ; temps réellement regardé par tranches de 5 s
@@ -1149,7 +1155,8 @@ prénom/nom, et les valeurs numériques ne peuvent pas être prises pour un nom.
   le staff (réathlés, admin, ses coachs ; `rehab-chat.js`, temps réel par Supabase Realtime, relecture
   toutes les 20 s en repli ; ses messages retirables 10 minutes ; notification « Nouveau message de … »
   sans le texte, par `/api/push/message`). Le coach ouvre le même fil depuis la fiche du joueur
-  (« Messages », `?messages=1`). Dans le menu seulement s'il a des séances de réathlé ou des messages (mémoire
+  (« Messages », `?messages=1`). Rappels sur son téléphone la veille à 20 h et 2 h avant la séance
+  (`lmfc_v88.sql`, Cron Trigger du Worker, `reminders()` de `worker/push.js`). Dans le menu seulement s'il a des séances de réathlé ou des messages (mémoire
   de l'appareil, relue une fois par onglet : `player-nav.js`) ; elles sont aussi dans son
   calendrier (gris, « Réathlé »), qui ouvre la séance ici. Le staff les voit dans le Suivi RPE
   (colonne « Réat. », comptée dans la charge : durée × RPE ; ni saisie, ni relance, ni
@@ -1509,6 +1516,12 @@ quelques e-mails par heure : les joueurs ne reçoivent rien. Il faut un SMTP à 
    (jamais dans le dépôt), expéditeur `no-reply@lmfcperformance.com`, nom `LMFC Performance`.
 3. **Authentication → URL Configuration** : Site URL `https://lmfcperformance.com`,
    Redirect URLs `https://lmfcperformance.com/**` (le lien de l'e-mail ramène sur `index.html`).
+4. Rappels des séances de réathlé (`lmfc_v88.sql`, Cron Trigger de `wrangler.jsonc`, toutes
+   les 15 minutes) : tirer un secret de 64 caractères (`openssl rand -hex 32` dans un
+   terminal), le mettre en **Secret** `CRON_SECRET` comme ci-dessus, puis le même dans le
+   SQL Editor : `select public.cron_secret_set('<le secret>');` (la base n'en garde que
+   l'empreinte SHA-256). Sans le secret, les journaux du Worker le disent et rien ne part ;
+   s'ils diffèrent, Supabase répond « Refusé. ». Changer de secret : refaire les deux.
 4. **Emails → Templates → Confirm signup** : coller `supabase/email-confirmation.html`
    (e-mail en français aux couleurs du club).
 

@@ -19,6 +19,9 @@
   // n'est pas effacée par le déploiement suivant. VIDEO_URL_SECRET doit
   // malgré tout être de type « Secret » : chiffré, et conservé quoi qu'il arrive.
   "keep_vars": true,
+  // Rappels des séances de réathlé (worker/push.js, lmfc_v88.sql) : toutes les 15 minutes.
+  // Exige le secret CRON_SECRET (type « Secret », même valeur que cron_secret_set dans Supabase).
+  "triggers": { "crons": ["*/15 * * * *"] },
   // Valeurs publiques (déjà dans web/assets/js/supabase-client.js). Le secret
   // VIDEO_URL_SECRET, lui, se règle dans Workers > Settings > Variables and Secrets.
   "vars": {
