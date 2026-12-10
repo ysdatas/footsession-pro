@@ -154,7 +154,7 @@ function renderGrouped(list, searching) {
     const items = weeks.get(key);
     const isCurrent = key === thisMonday;
     // Pendant une recherche, tout est ouvert pour ne rien masquer.
-    const open = searching || isCurrent || openWeeks.has(key);
+    const open = searching || openWeeks.has(key);   // repliées à l'arrivée, la semaine en cours comprise (marquée is-current)
     const travail = items.reduce((sum, s) => sum + sessionWorkMin(s.procedures), 0);
 
     let titre, plage;

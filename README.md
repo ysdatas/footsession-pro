@@ -460,6 +460,16 @@ staff les partage. Ce n'est plus « un coach ne voit que ses données ».
                                            club_message_directory() ; Realtime ; club_message_notifs_take()
                                            (Worker /api/push/chat) ; après lmfc_v91.sql ; retour arrière :
                                            lmfc_v92_retour.sql
+111. supabase/lmfc_v93.sql                 étape de réathlé sur la blessure en cours : player_blessures.etape
+                                           (soins, salle, terrain, reprise) ; player_blessure_etape() (témoin ;
+                                           même staff que le statut) ; player_blessures_list() rend l'étape ;
+                                           video_watch_detail() rend sequences_commencees (ouvertes, pas vues) ;
+                                           après lmfc_v92.sql ; retour arrière : lmfc_v93_retour.sql
+112. supabase/lmfc_v94.sql                 composition sur le terrain : matches.systeme (4-3-3, 4-4-2, 4-2-3-1,
+                                           3-5-2, 3-4-3, 5-3-2), match_players.poste (case 0 à 10, titulaire
+                                           seulement : un déclencheur la vide si statut n'est plus « titulaire ») ;
+                                           droits du match inchangés ; match_compo_ok() (témoin) ; indépendante,
+                                           après lmfc_v33.sql ; retour arrière : lmfc_v94_retour.sql
 ```
 
 ### `lmfc_v24.sql` + `lmfc_v25.sql` — bibliothèque vidéo

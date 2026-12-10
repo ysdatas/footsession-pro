@@ -3,13 +3,16 @@
    Espace du préparateur réathlétisation (lmfc_v80.sql) et de l'administrateur :
    tous les joueurs du club, par équipe, avec la case « Blessé » (lmfc_v81.sql).
    Un statut, rien d'autre : blessé depuis le …, ou pas. Le nom ouvre la fiche.
+   Par défaut, les blessés seulement (filtre « Blessés »), avec l'étape de
+   réathlé de leur blessure en cours (lmfc_v93.sql) : cocher « Blessé » ici,
+   dans Joueurs ou sur la fiche suffit, le joueur arrive dans la liste.
    Recherche, équipe et statut sont retenus (mémoire de navigation, app.js).
    Onglet Séances (?vue=seances) : reathle-sessions.js (lmfc_v84.sql) ;
    onglet Exercices (?vue=exercices) : reathle-exercises.js (lmfc_v85.sql) ;
    onglet Messages (?vue=messages&joueur=) : reathle-messages.js (lmfc_v87.sql).
    ============================================================ */
 
-let rehabPlayers = [], rehabBlesses = new Map(), rehabLevels = new Map(), rehabProfile = null;
+let rehabPlayers = [], rehabBlesses = new Map(), rehabEtapes = new Map(), rehabLevels = new Map(), rehabProfile = null;
 
 (async () => {
   const ctx = await requireAuth();
@@ -27,10 +30,12 @@ let rehabPlayers = [], rehabBlesses = new Map(), rehabLevels = new Map(), rehabP
   ['rehabSearch', 'rehabTeam', 'rehabStatut'].forEach(id => document.getElementById(id)
     .addEventListener(id === 'rehabSearch' ? 'input' : 'change', renderRehab));
   bindBlesse(document.getElementById('rehabList'), (id) => rehabPlayers.find(p => p.id === id), (id, row) => {
-    if (row) rehabBlesses.set(id, row); else rehabBlesses.delete(id);
+    if (row) { rehabBlesses.set(id, row); rehabEtapes.set(id, rehabEtapes.get(id) || 'soins'); }   // nouvelle blessure : « soins » (lmfc_v93.sql)
+    else { rehabBlesses.delete(id); rehabEtapes.delete(id); }
     renderRehab();
     document.querySelector(`[data-blesse="${id}"]`)?.focus();
   });
+  bindEtape(document.getElementById('rehabList'), (id, etape) => rehabEtapes.set(id, etape));   // player-blesse.js
   bindRehabSessions();   // reathle-sessions.js
   bindRehabExercises();  // reathle-exercises.js
   bindRehabMessages();   // reathle-messages.js
@@ -67,10 +72,11 @@ function rehabView(view, push = true) {
 }
 
 async function loadRehab() {
-  const [pRes, lRes, blesses] = await Promise.all([
+  const [pRes, lRes, blesses, etapes] = await Promise.all([
     sb.from('players').select('id, nom, prenom, team_id, other_team_ids, exterieur').order('nom'),
     sb.rpc('my_player_levels'),
     loadBlesses(),
+    loadEtapes(),
   ]);
   if (pRes.error) {
     console.error('Joueurs illisibles', pRes.error);
@@ -81,6 +87,7 @@ async function loadRehab() {
   rehabPlayers = (pRes.data || []).filter(p => !p.exterieur);
   rehabLevels = new Map((lRes.data || []).map(r => [Number(r.player_id), r.niveau]));
   rehabBlesses = blesses;
+  rehabEtapes = etapes;
   if (blesseMissing) toast(UPDATE_NEEDED, 'error');
   renderRehab();
   if (RS.rows.length) renderRehabSessions();   // noms des joueurs arrivés après les séances
@@ -102,7 +109,12 @@ function renderRehab() {
   const wrap = document.getElementById('rehabList');
   if (!rehabPlayers.length) { wrap.innerHTML = '<div class="empty">Aucun joueur.</div>'; return; }
   const shown = shownRehab();
-  if (!shown.length) { wrap.innerHTML = '<div class="empty">Aucun joueur ne correspond à cette recherche.</div>'; return; }
+  if (!shown.length) {
+    wrap.innerHTML = document.getElementById('rehabStatut').value === 'blesse' && !document.getElementById('rehabSearch').value.trim()
+      ? '<div class="empty">Aucun joueur blessé. Cochez « Blessé » sur un joueur (ici avec « Tous les joueurs », dans Joueurs ou sur sa fiche) : il arrive dans cette liste.</div>'
+      : '<div class="empty">Aucun joueur ne correspond à cette recherche.</div>';
+    return;
+  }
   // Par équipe principale, dans l'ordre des équipes du club ; puis ceux sans équipe.
   const teams = window.CLUB_TEAMS || [];
   const groups = [...teams.map(t => [t.nom, shown.filter(p => p.team_id === t.id)]),
@@ -111,7 +123,7 @@ function renderRehab() {
     const hurt = list.filter(p => rehabBlesses.has(p.id)).length;
     return `<section class="rehab-group">
       <h2>${escapeHtml(label)} <span>${list.length} joueur${list.length > 1 ? 's' : ''}${hurt ? ` | ${hurt} blessé${hurt > 1 ? 's' : ''}` : ''}</span></h2>
-      <table class="table rehab-table"><thead><tr><th scope="col">Joueur</th><th scope="col">Statut</th></tr></thead><tbody>
+      <table class="table rehab-table"><thead><tr><th scope="col">Joueur</th><th scope="col">Statut</th><th scope="col">Étape de réathlé</th></tr></thead><tbody>
       ${list.map(rehabRow).join('')}</tbody></table></section>`;
   }).join('');
 }
@@ -120,5 +132,6 @@ function rehabRow(p) {
   const editable = canSetBlesse(rehabProfile.role, rehabLevels.get(p.id) || 'lecture');
   const also = (p.other_team_ids || []).map(teamName).filter(Boolean);
   return `<tr><td>${playerLink(p.id, playerFullName(p))}${also.length ? ` <small class="text-muted">| aussi ${escapeHtml(also.join(', '))}</small>` : ''}</td>
-    <td>${blesseCell(p, rehabBlesses.get(p.id), editable) || '<span class="text-muted">—</span>'}</td></tr>`;
+    <td>${blesseCell(p, rehabBlesses.get(p.id), editable) || '<span class="text-muted">—</span>'}</td>
+    <td>${etapeCell(p, rehabBlesses.has(p.id) && rehabEtapes.get(p.id), editable)}</td></tr>`;
 }

@@ -307,7 +307,8 @@ th[aria-sort="descending"] .sr-sort-ic { opacity: 1; }
 .sr-c.is-away { font-style: normal; background: var(--bg-hover); color: var(--text-muted); }
 .sr-resp-none.sr-st-away { color: var(--text-muted); }
 /* Nombre de séances affichées, au choix */
-.sr-n { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--radius-sm);
+.sr-n { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; margin: 0; padding: 0 10px;   /* margin : le label global ajoute 6 px dessous */
+  border: 1px solid transparent; border-radius: var(--radius-sm);
   color: var(--text-secondary); font-size: var(--fs-sm); font-weight: 500; cursor: pointer; }
 .sr-n.is-on { background: #2E2E2E; color: var(--text-primary); border-color: #3a3a3a; }
 .sr-n input { width: 3.6em; min-height: 26px; padding: 2px 4px; text-align: center; font: 600 var(--fs-sm)/1 var(--font-num); }
@@ -338,9 +339,10 @@ th[aria-sort="descending"] .sr-sort-ic { opacity: 1; }
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
   color: var(--text-primary); font-size: var(--fs-xs); line-height: 1.4; }
 .sr-key:last-child > p { left: auto; right: 0; }
-/* Nombre de séances : à la hauteur des boutons voisins. */
-#srBar .segmented { align-items: center; }
-.sr-n { min-height: 36px; }
+/* Nombre de séances : exactement à la hauteur des boutons voisins (étiré par la rangée, pas de hauteur fixe). */
+#srBar .segmented { align-items: stretch; }
+.sr-n { min-height: 0; }
+.sr-n input { min-height: 0; height: 24px; }
 /* Réponses : chaque jour à la largeur de ses séances (un jour à une séance reste étroit). */
 .sr-day { flex: 0 1 calc(var(--n, 1) * 158px + (var(--n, 1) - 1) * 6px + 18px); min-width: calc(var(--n, 1) * 112px + (var(--n, 1) - 1) * 6px + 18px); }
 /* Courbatures : l'équipe d'un joueur venu d'une autre équipe, et le choix de l'équipe. */

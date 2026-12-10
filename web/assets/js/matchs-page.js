@@ -317,6 +317,7 @@ async function openMatch(m) {
   document.getElementById('m-delete').classList.toggle('hidden', !(m && editing.editable));
   document.getElementById('m-cancel').textContent = editing.editable ? 'Annuler' : 'Fermer';
   document.getElementById('mpList').innerHTML = m ? '<p class="text-muted">Chargement…</p>' : '';
+  mcOpen(m);   // composition sur le terrain (match-compo.js, lmfc_v94.sql)
   renderFeedback(null);
   openModal('matchModal');
   if (m) {
@@ -407,6 +408,7 @@ function renderRows() {
       ${editing.editable ? `<button class="btn btn-sm" type="button" data-extra-fiche="${i}" title="Lui créer une fiche de joueur extérieur (ou retrouver la sienne) : ce match comptera dans ses statistiques">Créer sa fiche</button>
         <button class="att-remove" type="button" data-remove-extra="${i}" aria-label="Retirer ${escapeHtml(x.nom)} du match" title="Retirer du match">✕</button>` : ''}
     </div>`).join(''));
+  mcRender();   // le terrain suit la liste (match-compo.js)
 }
 
 function addRow(id) {
@@ -448,6 +450,7 @@ function initEditor() {
     else if (k === 'carton_rouge') r[k] = e.target.checked;
     else r[k] = e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value)));
     if (r.ext_data) e.target.closest('.mp-row')?.querySelector('.mp-src.is-fff')?.replaceWith(mpSrcNode(r));   // « modifié » suit la saisie
+    if (k === 'statut') mcRender();   // un remplaçant quitte sa case du terrain (match-compo.js)
   });
   list.addEventListener('click', (e) => {
     const x = e.target.closest('[data-remove-extra]');
@@ -546,6 +549,7 @@ async function saveMatch() {
     score_pour: score('m-pour'), score_contre: score('m-contre'), infos: val('m-infos') || null,
     commentaire: val('m-comment') || null, a_retenir: val('m-retenir') || null,
     ...maValue(),   // accès des joueurs (match-access.js) : rien sans lmfc_v76.sql
+    ...mcMatchValue(),   // système de jeu (match-compo.js) : rien sans lmfc_v94.sql tant qu'aucun n'est choisi
   };
   if (!document.getElementById('m-team-field').classList.contains('hidden')) row.team_id = Number(val('m-team')) || null;
   if (editing.extras.length || editing.hadExtras) row.hors_plateforme = editing.extras;   // envoyé s'il sert (lmfc_v37.sql)
@@ -590,6 +594,7 @@ async function saveMatch() {
       minutes: r.minutes ?? null, buts: r.buts ?? null, passes: r.passes ?? null, note: r.note || null,
       commentaire: (r.commentaire || '').trim() || null,
       ...(v33 ? { cartons_jaunes: r.cartons_jaunes ?? null, carton_rouge: r.carton_rouge ?? null, ext_data: r.ext_data ?? null } : {}),
+      ...mcRowValue(r),   // case du terrain (lmfc_v94.sql)
     }));
     if (rows.length) {
       const { error } = await sb.from('match_players').upsert(rows, { onConflict: 'match_id,player_id' });
@@ -602,7 +607,8 @@ async function saveMatch() {
     renderSquad();
   } catch (e) {
     console.error('Match non enregistré', e);
-    toast(/hors_plateforme/.test(e.message || '') ? updateNeeded('lmfc_v37.sql') : e.message, 'error');
+    toast(/hors_plateforme/.test(e.message || '') ? updateNeeded('lmfc_v37.sql')
+      : /'(systeme|poste)'|\.(systeme|poste)\b/.test(e.message || '') ? updateNeeded('lmfc_v94.sql') : e.message, 'error');
   } finally { btn.disabled = false; }
 }
 

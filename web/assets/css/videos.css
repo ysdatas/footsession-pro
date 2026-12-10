@@ -670,6 +670,17 @@ body.pa-body:has(.vw.is-annotating) { padding-bottom: env(safe-area-inset-bottom
 .pvx-seq-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .pvx-seq-top strong { font-size: var(--fs-sm); overflow-wrap: anywhere; margin-right: 2px; }
 .pvx-seq-meta { font-size: var(--fs-xs); color: var(--text-secondary); }
+/* Suivi par le joueur (pvWatch) : chiffre, barre vues (or) / commencées (or pâle) / à voir (fond), détail. */
+.pvx-watch { display: grid; gap: 4px; margin-top: 6px; max-width: 420px; }
+.pvx-watch-main { font-size: var(--fs-sm); color: var(--text-primary); }
+.pvx-watch-main b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pvx-watch-main.is-done { color: var(--gold); }
+.pvx-watch-main.is-none { color: var(--text-secondary); }
+.pvx-watch-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, .08); }
+.pvx-watch-bar i { width: var(--w); }
+.pvx-watch-bar .is-seen { background: var(--gold); }
+.pvx-watch-bar .is-part { background: rgba(var(--gold-rgb), .35); }
+.pvx-watch-sub { font-size: var(--fs-xs); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .pvx-seq em { font-size: var(--fs-xs); color: var(--text-secondary); overflow-wrap: anywhere; }
 .pvx-who { padding: 2px 8px; border-radius: var(--radius-md); font-size: var(--fs-xs); font-weight: 600; }
 .pvx-who.is-player { background: rgba(var(--gold-rgb), .14); color: var(--gold); }

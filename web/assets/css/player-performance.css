@@ -314,7 +314,9 @@
 .eyebrow-row .eyebrow{margin:0;}
 .btn-ghost{background:transparent;border-color:rgba(255,255,255,.14);}
 .btn-ghost:hover{border-color:var(--gold);color:var(--gold);}
-.eyebrow-row .btn{padding:2px 9px;font-size:var(--fs-xs);font-weight:600;}
+/* Actions sur le joueur, sous l'identité ; place réservée (CLS) : les boutons arrivent avec les droits. */
+.perf-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;min-height:28px;}
+.perf-actions .btn{padding:3px 10px;font-size:var(--fs-xs);font-weight:600;}
 #playerMeta{margin:3px 0 0;font-size:var(--fs-md);color:#d7dbe0;}
 .perf-facts{display:flex;flex-wrap:wrap;align-items:center;row-gap:4px;margin:6px 0 0;font-size:var(--fs-md);font-weight:600;color:#e6e8eb;}
 .perf-facts:empty{min-height:1lh;}   /* ligne réservée : âge, pied fort arrivent avec les données */

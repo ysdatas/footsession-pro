@@ -96,21 +96,36 @@ async function pvSign(videos) {
 /* ---------- Rendu ---------- */
 const pvVideoOf = (s) => PV.videos.find(v => v.id === s.video_id);
 const pvToSee = () => PV.seqs.filter(seqToSee).sort((a, b) => new Date(b.submitted_at) - new Date(a.submitted_at));
-/* Suivi d'une vidéo (lmfc_v58.sql) : ouverte n'est pas regardée ; regardée = 80 % de sa durée lue. */
-function pvViews(v) {
+/* Suivi d'une vidéo (lmfc_v58.sql, lmfc_v93.sql), en HTML : un chiffre principal, une barre, une ligne de détail.
+   Avec séquences : elles font la progression (vues / commencées / à voir) ; la part de la vidéo entière,
+   qui reste à 0 % quand le joueur ne regarde que les séquences, n'est donnée que si elle compte.
+   Sans séquence : la part de la vidéo regardée (« vue » = 80 % lus, video_watch_status).
+   « Ouverte N fois » : chaque ouverture compte, même sans rien regarder (pas « lectures »). */
+function pvWatch(v) {
   const w = PV.watch?.get(v.id);
-  if (w) {
-    const day = w.derniere ? ` – dernière le ${pvDay(w.derniere)}` : '';
-    const pct = w.progression !== null ? ` – ${w.progression} % lus` : '';
-    const seqs = w.sequences ? ` – séquences regardées : ${w.sequences_vues}/${w.sequences}` : '';
-    if (w.statut === 'a_voir') return `Pas encore ouverte par le joueur${seqs}`;
-    return `${w.statut === 'vue' ? 'Regardée' : 'Ouverte, pas regardée'}${pct} – ${pvPlural(w.lectures, 'lecture', 'lectures')}${day}${seqs}`;
+  if (!w) {
+    const views = v.video_views || [];
+    if (!views.length) return '<span class="pvx-watch-main is-none">Pas encore vue par le joueur</span>';
+    const posMax = views.reduce((m, x) => Math.max(m, x.max_position_seconds || 0), 0);
+    const pct = v.duree_sec ? Math.min(100, Math.round(posMax / v.duree_sec * 100)) : null;
+    return `<span class="pvx-watch-main">Vue ${views.length}×${pct !== null ? ` – ${pct} %` : ''} par le joueur</span>`;
   }
-  const views = v.video_views || [];
-  if (!views.length) return 'Pas encore vue par le joueur';
-  const posMax = views.reduce((m, x) => Math.max(m, x.max_position_seconds || 0), 0);
-  const pct = v.duree_sec ? Math.min(100, Math.round(posMax / v.duree_sec * 100)) : null;
-  return `Vue ${views.length}×${pct !== null ? ` – ${pct} %` : ''} par le joueur`;
+  const opened = w.lectures ? `ouverte ${w.lectures} fois${w.derniere ? `, dernière le ${pvDay(w.derniere)}` : ''}` : 'pas encore ouverte';
+  const bar = (parts, label) => `<span class="pvx-watch-bar" role="img" aria-label="${escapeHtml(label)}">${parts
+    .filter(([n]) => n > 0).map(([n, cls]) => `<i class="${cls}" style="--w:${n}%"></i>`).join('')}</span>`;
+  if (w.sequences) {
+    const n = w.sequences, vues = w.sequences_vues || 0, encours = w.sequences_commencees || 0, rest = n - vues - encours;
+    const pct = (x) => Math.round(x / n * 1000) / 10;
+    const whole = w.progression ? ` · vidéo entière : ${w.progression} %` : '';
+    return `<span class="pvx-watch-main${vues === n ? ' is-done' : ''}"><b>${vues}</b> / ${n} séquence${n > 1 ? 's' : ''} vue${vues > 1 ? 's' : ''}</span>
+      ${bar([[pct(vues), 'is-seen'], [pct(encours), 'is-part']], `${vues} vues, ${encours} commencées, ${rest} à voir sur ${n}`)}
+      <span class="pvx-watch-sub">${[encours ? `${encours} commencée${encours > 1 ? 's' : ''}` : '', rest ? `${rest} à voir` : 'toutes vues', opened].filter(Boolean).join(' · ')}${whole}</span>`;
+  }
+  if (w.statut === 'a_voir') return `<span class="pvx-watch-main is-none">Pas encore ouverte par le joueur</span>`;
+  const p = w.progression ?? 0;
+  return `<span class="pvx-watch-main${w.statut === 'vue' ? ' is-done' : ''}">${w.statut === 'vue' ? 'Regardée' : 'Commencée'} : <b>${p} %</b></span>
+    ${w.progression !== null ? bar([[p, w.statut === 'vue' ? 'is-seen' : 'is-part']], `${p} % de la vidéo regardée`) : ''}
+    <span class="pvx-watch-sub">${opened}</span>`;
 }
 
 /* Une séquence : miniature, titre, qui l'a créée, statut, durée, note du joueur. */
@@ -163,7 +178,8 @@ function pvVideo(v) {
         ${thumbHtml(PV.urls.get(v.id), 1, 'Vidéo', v.thumb, manage && !v.thumb ? `player_videos:${v.id}` : null)}
         <span class="pvx-video-body">
           <strong>${escapeHtml(v.titre || 'Vidéo')}</strong>
-          <span class="pvx-seq-meta">Envoyée le ${escapeHtml(pvDay(v.created_at))} | ${escapeHtml(pvViews(v))}</span>
+          <span class="pvx-seq-meta">Envoyée le ${escapeHtml(pvDay(v.created_at))}</span>
+          <span class="pvx-watch">${pvWatch(v)}</span>
           ${hidden}
         </span>
       </button>

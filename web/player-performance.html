@@ -62,14 +62,17 @@
         <div class="perf-identity-text">
           <div class="eyebrow-row">
             <span class="eyebrow hero-kicker" id="perfKicker">Fiche joueur</span>
-            <button class="btn btn-sm btn-ghost hidden perf-staff-only" id="btnEditPlayer" type="button">Modifier</button>
-            <button class="btn btn-sm btn-ghost hidden" id="btnAttachExt" type="button" title="Il a déjà une fiche au club : tout son historique y passe">Rattacher à une fiche du club…</button>
-            <button class="btn btn-sm btn-ghost hidden" id="btnRehabChat" type="button" title="Fil de messages avec le joueur (réathlé, coachs, administrateur)">Messages</button>
-            <span class="perf-blesse" id="playerBlesse"></span>   <!-- statut « Blessé » (lmfc_v81.sql), en fin de ligne : les boutons ne bougent pas -->
+            <span class="perf-blesse" id="playerBlesse"></span>   <!-- statut « Blessé » (lmfc_v81.sql) : un état du joueur, à côté de son nom -->
           </div>
           <h1 id="playerName">Chargement…</h1>
           <p id="playerMeta" class="subtitle">—</p>
           <p id="playerFacts" class="perf-facts"></p>
+          <!-- Actions sur ce joueur, sous son identité : elles s'ajoutent à droite, rien ne bouge au-dessus. -->
+          <div class="perf-actions">
+            <button class="btn btn-sm btn-ghost hidden perf-staff-only" id="btnEditPlayer" type="button">Modifier la fiche</button>
+            <button class="btn btn-sm btn-ghost hidden" id="btnRehabChat" type="button" title="Fil de messages avec le joueur (réathlé, coachs, administrateur)">Messages</button>
+            <button class="btn btn-sm btn-ghost hidden" id="btnAttachExt" type="button" title="Il a déjà une fiche au club : tout son historique y passe">Rattacher à une fiche du club…</button>
+          </div>
         </div>
       </div>
 
@@ -115,7 +118,7 @@
         <section class="card bl-card hidden" id="blessuresCard">
           <div class="section-head">
             <div><h2>Suivi blessure</h2><p class="text-muted" data-bl-sum>Chargement…</p></div>
-            <button class="btn btn-sm hidden" type="button" data-bl-add>+ Antécédent</button>
+            <button class="btn btn-sm hidden" type="button" data-bl-add>+ Blessure</button>
           </div>
           <div data-bl-list></div>
         </section>

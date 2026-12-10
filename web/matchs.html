@@ -92,6 +92,21 @@
           <div class="guest-results" id="mpResults"></div>
         </div>
       </div>
+      <!-- Composition sur le terrain (lmfc_v94.sql) : match-compo.js -->
+      <section class="mc-box hidden" id="mcBox" aria-labelledby="mcTitle">
+        <div class="mc-bar">
+          <h4 class="mc-title" id="mcTitle">Composition</h4>
+          <label class="mc-sys" for="m-systeme">Système</label>
+          <select id="m-systeme"><option value="">—</option><option>4-3-3</option><option>4-4-2</option><option>4-2-3-1</option>
+            <option>3-5-2</option><option>3-4-3</option><option>5-3-2</option></select>
+          <span class="mc-count" id="mcCount"></span>
+        </div>
+        <p class="mc-hint" id="mcHint" role="status" aria-live="polite"></p>
+        <div class="mc-grid">
+          <div class="mc-pitch" id="mcPitch"></div>
+          <div class="mc-bench" id="mcBench"></div>
+        </div>
+      </section>
       <div id="mpList" class="mp-list"></div>
       <!-- Relances (lmfc_v59.sql, remind-ui.js) : joueurs qui n'ont pas noté leur RPE ou donné leur avis -->
       <div class="mt-remind hidden" id="mRemind" role="group" aria-label="Relancer les joueurs">
@@ -202,6 +217,7 @@
   <script src="assets/js/matchs-fff.js"></script>
   <script src="assets/js/match-sheet.js"></script>
   <script src="assets/js/match-sheet-ui.js"></script>
+  <script src="assets/js/match-compo.js"></script>   <!-- composition sur le terrain (lmfc_v94.sql) -->
   <!-- Vidéo du match et import XML Sportscode (analyse-import*.js : lecture et fenêtre partagées avec l'Analyse) -->
   <script src="assets/js/video-status.js"></script>
   <script src="assets/js/analyse-model.js"></script>

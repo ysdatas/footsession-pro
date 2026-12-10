@@ -4,8 +4,12 @@
    « en cours »), durée, séances notées « Blessé ». Aucune donnée médicale.
      - la blessure en cours suit le statut « Blessé » (case du titre,
        player-blesse.js) : la carte se relit à chaque changement ;
-     - « + Antécédent » ajoute une blessure passée ; « Modifier » et
-       « Retirer » sur les blessures terminées ;
+     - « + Blessure » ajoute une blessure passée (début et fin) ; sans fin,
+       c'est la blessure en cours : le statut « Blessé » est posé
+       (player_set_blesse), le joueur passe en réathlé, une seule saisie ;
+       « Modifier » et « Retirer » sur les blessures terminées ;
+     - étape de réathlé (lmfc_v93.sql) : la liste sur la blessure en cours,
+       la dernière atteinte sur les anciennes (bindEtape, player-blesse.js) ;
      - même staff que le statut (canSetBlesse) ; le joueur voit la sienne
        en lecture ; jamais le lecteur ni un joueur extérieur.
    La base décide de tout (player_blessure_save, player_blessure_delete).
@@ -23,7 +27,8 @@ async function mountBlessures(box, player, level, role) {
   if (!box.dataset.bound) {
     box.dataset.bound = '1';
     box.addEventListener('click', onBlClick);
-    document.addEventListener('blesse-change', () => loadBlessures());   // statut posé ou levé dans le titre
+    document.addEventListener('blesse-change', () => loadBlessures());   // statut posé ou levé (titre ou « + Blessure »)
+    bindEtape(box, (_, etape) => { const r = BL.rows.find(x => !x.fin); if (r) r.etape = etape; });
   }
   await loadBlessures();
 }
@@ -49,9 +54,10 @@ function renderBlessures() {
       + `${rows.length} blessure${rows.length > 1 ? 's' : ''} · ${blDays(days)} d’arrêt · ${seances} séance${seances > 1 ? 's' : ''} « Blessé »`
     : 'Aucune blessure enregistrée.';
   BL.box.querySelector('[data-bl-list]').innerHTML = rows.length ? `<div class="bl-wrap"><table class="table bl-table">
-    <thead><tr><th scope="col">Période</th><th scope="col" class="is-num">Durée</th><th scope="col" class="is-num">Séances</th>${BL.editable ? '<th scope="col"><span class="sr-only">Actions</span></th>' : ''}</tr></thead>
+    <thead><tr><th scope="col">Période</th><th scope="col">Étape</th><th scope="col" class="is-num">Durée</th><th scope="col" class="is-num">Séances</th>${BL.editable ? '<th scope="col"><span class="sr-only">Actions</span></th>' : ''}</tr></thead>
     <tbody>${rows.map(r => `<tr${r.fin ? '' : ' class="is-open"'}>
       <td>${escapeHtml(blDate(r.debut))} → ${r.fin ? escapeHtml(blDate(r.fin)) : '<b class="blesse-on">en cours</b>'}</td>
+      <td>${r.etape ? etapeCell(BL.player, r.etape, BL.editable && !r.fin) : '<span class="text-muted">—</span>'}</td>
       <td class="is-num">${blDays(r.jours)}</td>
       <td class="is-num">${r.seances}</td>
       ${BL.editable ? `<td class="bl-acts">${r.fin ? `<button type="button" class="btn btn-sm" data-bl-edit="${r.id}">Modifier</button>
@@ -75,15 +81,16 @@ async function onBlClick(e) {
 
 /* Fenêtre « Début / Fin » : ajout (row null) ou correction d'une blessure terminée. */
 function editBlessure(row) {
-  const max = parisDay(-1), title = row ? 'Modifier la blessure' : 'Ajouter un antécédent';
-  const debut = el('input', { type: 'date', id: 'blDebut', value: row?.debut || '', max, required: '' });
-  const fin = el('input', { type: 'date', id: 'blFin', value: row?.fin || '', max: parisDay(), required: '' });
+  const title = row ? 'Modifier la blessure' : 'Ajouter une blessure';
+  const debut = el('input', { type: 'date', id: 'blDebut', value: row?.debut || '', max: parisDay(), required: '' });
+  const fin = el('input', { type: 'date', id: 'blFin', value: row?.fin || '', max: parisDay(), ...(row ? { required: '' } : {}) });
   const msg = el('p', { class: 'text-danger', role: 'alert' });
   const no = el('button', { type: 'button', class: 'btn' }, 'Annuler');
   const yes = el('button', { type: 'submit', class: 'btn btn-primary' }, 'Enregistrer');
   const form = el('form', { class: 'modal dlg-box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'blTitle' },
     el('h2', { class: 'as-h3', id: 'blTitle' }, title),
-    el('p', { class: 'dlg-body' }, 'Des dates seulement. Pour une blessure en cours, cochez « Blessé » à côté du nom.'),
+    el('p', { class: 'dlg-body' }, row ? 'Des dates seulement.'
+      : 'Des dates seulement. Sans date de fin, c’est la blessure en cours : le joueur est noté blessé et arrive en réathlé.'),
     el('div', { class: 'bl-dates' },
       el('label', { for: 'blDebut' }, 'Début', debut),
       el('label', { for: 'blFin' }, 'Fin (reprise)', fin)),
@@ -97,12 +104,17 @@ function editBlessure(row) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     yes.disabled = true; msg.textContent = '';
-    const { error } = await sb.rpc('player_blessure_save', { p_player: BL.player.id, p_id: row?.id ?? null, p_debut: debut.value, p_fin: fin.value });
+    const current = !row && !fin.value;
+    if (current && BL.rows.some(r => !r.fin)) { yes.disabled = false; msg.textContent = 'Une blessure est déjà en cours : levez d’abord le statut « Blessé », ou indiquez une date de fin.'; return; }
+    const { error } = current
+      ? await sb.rpc('player_set_blesse', { p_player: BL.player.id, p_depuis: debut.value })   // même chemin que la case « Blessé »
+      : await sb.rpc('player_blessure_save', { p_player: BL.player.id, p_id: row?.id ?? null, p_debut: debut.value, p_fin: fin.value });
     yes.disabled = false;
     if (error) { console.error('Blessure non enregistrée', error); msg.textContent = error.message; return; }
     close();
-    toast(row ? 'Blessure modifiée.' : 'Antécédent ajouté.', 'success');
-    loadBlessures();
+    toast(current ? `${playerFullName(BL.player)} est noté blessé : il apparaît en réathlé.` : row ? 'Blessure modifiée.' : 'Blessure ajoutée.', 'success');
+    if (current) document.dispatchEvent(new CustomEvent('blesse-change', { detail: { player: BL.player.id, from: 'carte' } }));   // titre et carte relus
+    else loadBlessures();
   });
   document.body.append(box);
   debut.focus();
