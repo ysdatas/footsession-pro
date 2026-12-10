@@ -21,7 +21,7 @@
 const TPL_FIELDS = ['nom', 'duree_min', 'objectif', 'effectif', 'taille_terrain',
   'consignes', 'principes_jeu', 'comportements_individuels', 'temps_recup_min',
   'type_procede', 'nb_sequences', 'duree_sequence_min'];
-const TPL = { rows: [], urls: new Map(), tagsOn: false, q: '', cat: '', tags: [], mode: 'all', bound: false, filter: false,
+const TPL = { rows: [], urls: new Map(), tagsOn: false, q: '', cat: '', espace: '', tags: [], mode: 'all', bound: false, filter: false,
   insertLabel: 'Insérer',   // page Bibliothèque de schémas (schemas-page.js) : « Nouvelle séance »
   ownerOn: false, scope: 'mine', staff: [], targetUid: null, pendingImport: null };   // créateur et partage (lmfc_v37.sql) ; staff : club_staff()
 const tplMe = () => window.CURRENT_PROFILE || {};
@@ -32,12 +32,13 @@ const tplCanShare = (t) => tplMe().role !== 'analyste' && tplCanManage(t);
 
 /* Schémas qui répondent à tous les critères : à soi ou aux autres (scope,
    me), nom (sans casse ni accents), type, tags (tous, ou au moins un). */
-function filterTemplates(rows, { q = '', cat = '', tags = [], mode = 'all', scope = null, me = null } = {}) {
+function filterTemplates(rows, { q = '', cat = '', espace = '', tags = [], mode = 'all', scope = null, me = null } = {}) {
   const key = libTextKey(q);
   const hasTags = (t) => (mode === 'any' ? tags.some(id => t.tag_ids.includes(id)) : tags.every(id => t.tag_ids.includes(id)));
   return rows.filter(t => (!scope || (t.created_by === me) === (scope === 'mine'))
     && (!key || libTextKey(t.nom).includes(key))
     && (!cat || (t.categorie || '') === cat)
+    && (!espace || (t.espace || 'terrain') === espace)
     && (!tags.length || hasTags(t)));
 }
 
@@ -72,7 +73,8 @@ window.saveAsTemplate = async (uid) => {
 async function loadTemplates() {
   const cols = 'id, nom, categorie, image_path';
   const read = (sel) => sb.from('exercise_templates').select(sel).order('created_at', { ascending: false });
-  const [first, staff] = await Promise.all([read(`${cols}, created_by, partage, exercise_template_tags(tag_id)`), sb.rpc('club_staff')]);
+  // espace : terrain ou salle (lmfc_v86.sql)
+  const [first, staff] = await Promise.all([read(`${cols}, espace, created_by, partage, exercise_template_tags(tag_id)`), sb.rpc('club_staff')]);
   if (staff.error) console.warn('Schémas : noms du staff indisponibles', staff.error);
   TPL.staff = staff.data || [];
   TPL.ownerOn = !first.error;
@@ -81,7 +83,7 @@ async function loadTemplates() {
     console.warn('Schémas : créateurs indisponibles (lmfc_v37.sql non passée ?)', error);
     ({ data, error } = await read(`${cols}, exercise_template_tags(tag_id)`));
   }
-  TPL.tagsOn = !error;
+  TPL.tagsOn = !error && tplMe().role !== 'reathle';   // tags du club : staff seulement (library_tags)
   if (error) {
     console.warn('Schémas : tags indisponibles (lmfc_v26.sql non passée ?)', error);
     ({ data, error } = await read(cols));
@@ -144,7 +146,7 @@ function templateCard(t) {
     ${url ? `<button class="tpl-preview" type="button" data-tpl-preview="${t.id}" aria-label="Aperçu du schéma ${escapeHtml(t.nom)}"><img src="${escapeHtml(url)}" alt="" loading="lazy"><span>Aperçu</span></button>` : '<div class="lib-noimg">Sans dessin</div>'}
     <div class="lib-body">
       <div class="lib-name">${escapeHtml(t.nom)}</div>
-      <div class="lib-cat">${escapeHtml(t.categorie || '')}</div>
+      <div class="lib-cat">${escapeHtml([t.categorie, t.espace === 'salle' ? 'Salle' : ''].filter(Boolean).join(' | '))}</div>
       ${templateOwnerHtml(t)}
       ${TPL.tagsOn ? `<div class="lib-tags tpl-tags">${tags.map(g => libTagChip(g, { remove: 'data-tpl-untag' })).join('')}
         <button type="button" class="lib-tag is-quick" data-tpl-tagadd aria-label="Ajouter un tag à ${escapeHtml(t.nom)}">+ tag</button></div>` : ''}
@@ -161,7 +163,8 @@ function renderTemplates() {
   const list = document.getElementById('libraryList'), status = document.getElementById('tplStatus');
   if (!TPL.rows.length) {
     status.textContent = '';
-    list.innerHTML = '<p class="text-muted">Aucun schéma enregistré. Cliquez sur ☆ sur un procédé, ou sur « Ajouter aux schémas » dans le tableau tactique (Exporter).</p>';
+    list.innerHTML = `<p class="text-muted">Aucun schéma enregistré. ${tplMe().role === 'reathle' ? 'Dessinez-en un dans le tableau tactique (vue Salle), puis « Ajouter aux schémas » (Exporter).'
+      : 'Cliquez sur ☆ sur un procédé, ou sur « Ajouter aux schémas » dans le tableau tactique (Exporter).'}</p>`;
     return;
   }
   const me = tplMe().id, scope = TPL.ownerOn ? TPL.scope : null;
@@ -174,7 +177,7 @@ function renderTemplates() {
   status.textContent = shown.length === n ? `${n} schéma${n > 1 ? 's' : ''}` : `${shown.length} sur ${n} schéma${n > 1 ? 's' : ''}`;
   list.innerHTML = shown.length ? shown.map(templateCard).join('')
     : `<p class="text-muted">${n ? 'Aucun schéma ne correspond : retirez un critère.'
-      : scope === 'mine' ? 'Aucun schéma à vous pour l’instant : ☆ sur un procédé, ou « Ajouter aux schémas » dans le tableau tactique. Il reste privé tant que vous ne le partagez pas.'
+      : scope === 'mine' ? `Aucun schéma à vous pour l’instant : ${tplMe().role === 'reathle' ? '« Ajouter aux schémas » dans le tableau tactique, vue Salle' : '☆ sur un procédé, ou « Ajouter aux schémas » dans le tableau tactique'}. Il reste privé tant que vous ne le partagez pas.`
       : 'Aucun schéma partagé par les autres membres du club.'}</p>`;
 }
 
@@ -185,6 +188,7 @@ function bindTemplateTools() {
   const modal = document.getElementById('libraryModal');
   document.getElementById('tplQ').addEventListener('input', (e) => { TPL.q = e.target.value; renderTemplates(); });
   document.getElementById('tplCat').addEventListener('change', (e) => { TPL.cat = e.target.value; renderTemplates(); });
+  document.getElementById('tplEspace')?.addEventListener('change', (e) => { TPL.espace = e.target.value; renderTemplates(); });
   document.getElementById('tplTagsManage').addEventListener('click', () => openTagManager(openLibrary));
   modal.addEventListener('change', (e) => {
     if (e.target.matches('[data-tpl-owner]') && e.target.value) ownTemplate(Number(e.target.closest('[data-tpl]').dataset.tpl), e.target.value);

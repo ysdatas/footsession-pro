@@ -145,7 +145,7 @@
 .tb-tool.tb-strong { border-color: rgba(var(--gold-rgb), .5); color: var(--text-primary); font-weight: 600; }
 
 /* Matériel : groupes, icône au-dessus du nom */
-.tb-equip-groups { display: grid; gap: 8px; }
+.tb-equip-groups, #gymEquip { display: grid; gap: 8px; }   /* #gymEquip : matériel de salle (tactical-gym.js) */
 .tb-equip-title { font-size: var(--fs-xs); font-weight: 500; color: var(--text-secondary); }
 .tb-equip-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .tb-drawer .tb-equip { height: auto; flex-direction: column; gap: 5px; padding: 9px 4px; font-size: var(--fs-xs); }

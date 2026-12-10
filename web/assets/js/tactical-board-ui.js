@@ -180,21 +180,24 @@ BOOTED.then(async () => {
 /* ---------- Schémas (modèles d'exercices) ----------
    Le schéma affiché (même libre, sans séance) devient un modèle
    (exercise_templates) : son image et son dessin. Dans une séance,
-   « Schémas » l'insère comme procédé, schéma compris et modifiable. */
+   « Schémas » l'insère comme procédé, schéma compris et modifiable.
+   Vue Salle, ou réathlé : schéma de salle (lmfc_v86.sql). */
 BOOTED.then(() => document.getElementById('saveToLibrary').classList.toggle('hidden', !CAN_EDIT));
 document.getElementById('saveToLibrary').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;   // avant l'attente : après, currentTarget vaut null
   const nom = (await promptDialog('Nom du schéma :', PROC_ROW?.nom || EXO_ROW?.title || ''))?.trim();
   if (!nom) return;
-  const btn = e.currentTarget;
   btn.disabled = true;
   try {
     const blob = await schemaJpeg();   // tactical-board.js : JPEG ≤ 1 600 px
     const path = `${CLUB_ID}/templates/${Date.now()}.jpg`;
     const { error: upErr } = await sb.storage.from('schemas').upload(path, blob, { contentType: 'image/jpeg' });
     if (upErr) throw upErr;
-    const { error } = await sb.from('exercise_templates').insert({ club_id: CLUB_ID, nom, data: {}, canvas_json: serialize(), image_path: path });
+    const rehab = window.CURRENT_PROFILE?.role === 'reathle', espace = rehab || state.view === 'salle' ? 'salle' : 'terrain';
+    const { error } = await sb.from('exercise_templates').insert({ club_id: CLUB_ID, nom, espace, data: {}, canvas_json: serialize(), image_path: path });
     if (error) throw error;
-    toast(`« ${nom} » ajouté à vos schémas, privé : « Schémas » dans une séance pour l’insérer.`, 'success');
+    toast(rehab ? `« ${nom} » ajouté à vos schémas de salle, privé : Bibliothèque de schémas pour le partager.`
+      : `« ${nom} » ajouté à vos schémas, privé : « Schémas » dans une séance pour l’insérer.`, 'success');
   } catch (err) {
     console.error('Schéma non ajouté aux modèles', err);
     toast(`Non ajouté : ${err.message}`, 'error');

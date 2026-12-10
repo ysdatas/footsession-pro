@@ -415,6 +415,13 @@ staff les partage. Ce n'est plus « un coach ne voit que ses données ».
                                            « rehab-media » ; rehab_blocks.exercise_id et image_path (l'exercice
                                            recopié dans la séance) ; corbeille ; après lmfc_v84.sql ; retour
                                            arrière : lmfc_v85_retour.sql (les photos restent stockées)
+104. supabase/lmfc_v86.sql                 schémas de salle : exercise_templates.espace ('terrain' ou 'salle',
+                                           vue « Salle » du tableau tactique) ; le réathlé lit les schémas de
+                                           salle partagés et les siens, crée, partage et supprime les siens,
+                                           jamais un schéma de terrain ; stockage « schemas » : il envoie dans
+                                           <club>/templates/ et ne lit que leurs images ; corbeille ;
+                                           schema_espaces() (témoin) ; après lmfc_v85.sql ; retour arrière :
+                                           lmfc_v86_retour.sql
 107. supabase/lmfc_v89.sql                 vidéo d'un match visible du joueur seulement si le match lui est ouvert
                                            (Accès des joueurs : player_videos_match_open, video_sequences_match_open) ;
                                            match_videos_hidden() ; temps réellement regardé par tranches de 5 s
@@ -517,7 +524,7 @@ de visionnage n'enregistre rien.**
 | `prepa` | Préparateur physique : données physiques, tests, import Excel, photos des joueurs, objectifs et préventions. Ni vidéos, ni séances, ni tableau tactique. Bibliothèque vidéo : consulte ce qu'on lui ouvre (`lmfc_v24.sql`) |
 | `analyste` | Analyste vidéo : mêmes pages de travail que le coach, avec écriture **uniquement dans ses équipes attribuées** : joueurs, performance, séances, matchs, calendrier, RPE, schémas, vidéos et séquences (`lmfc_v41.sql`, `lmfc_v42.sql`). Pro est affectée par défaut si l'équipe existe ; l'admin peut ajouter N2. Pas de réglages du club, gestion des rôles ni gestion de la bibliothèque vidéo globale |
 | `lecteur` | Consultation seule (un scout) : **les joueurs des équipes cochées dans Mon club**, ou tous ceux rattachés à une équipe s'il n'en a aucune (`lmfc_v39.sql`) (fiche, parcours, objectifs, préventions, programme, tests physiques et radar, vidéos, séquences, statistiques de visionnage). Ni mesures physiques (taille, poids, masse grasse : données de santé, `lmfc_v23.sql`), ni séances, ni matchs, ni tableau tactique. Aucune écriture, refusée par la base sur chaque table (`lmfc_v22.sql`) ; l'admin peut lui masquer un joueur (exception « aucun ») |
-| `reathle` | Préparateur réathlétisation (`lmfc_v80.sql`) : **tous les joueurs du club en lecture** (sauf extérieurs et exceptions « aucun » ; jamais « modification », même par exception), sans équipe à cocher. Arrive sur la page *Réathlé* : pose ou lève le statut « Blessé » (`lmfc_v81.sql`, comme l'admin pour tout le club ; coach, prépa et analyste sur leurs équipes) ; onglet *Séances* : ses séances de réathlé et les modèles du club (`lmfc_v84.sql`, éditeur `reathle-seance.html`), qu'il crée, attribue et modifie (l'admin : toutes ; il lit celles des autres) ; onglet *Exercices* : la banque d'exercices du club (`lmfc_v85.sql`, photo, tags personnels que lui seul voit), où l'éditeur puise par « Depuis la banque ». Ni séances d'équipe, ni matchs, ni performance, ni vidéos, aucune autre écriture |
+| `reathle` | Préparateur réathlétisation (`lmfc_v80.sql`) : **tous les joueurs du club en lecture** (sauf extérieurs et exceptions « aucun » ; jamais « modification », même par exception), sans équipe à cocher. Arrive sur la page *Réathlé* : pose ou lève le statut « Blessé » (`lmfc_v81.sql`, comme l'admin pour tout le club ; coach, prépa et analyste sur leurs équipes) ; onglet *Séances* : ses séances de réathlé et les modèles du club (`lmfc_v84.sql`, éditeur `reathle-seance.html`), qu'il crée, attribue et modifie (l'admin : toutes ; il lit celles des autres) ; onglet *Exercices* : la banque d'exercices du club (`lmfc_v85.sql`, photo, tags personnels que lui seul voit), où l'éditeur puise par « Depuis la banque » ; *Tableau tactique* en vue Salle et *Bibliothèque de schémas* : ses schémas de salle et ceux qu'on partage (`lmfc_v86.sql`), jamais ceux de terrain. Ni séances d'équipe, ni matchs, ni performance, ni vidéos, aucune autre écriture |
 | `joueur` | **Uniquement ses données**, en lecture : poids, masse grasse, chronos, radar /10, objectifs, préventions, programme terrain, ses vidéos, son calendrier (séances, matchs et événements de ses équipes, sans les notes du staff). Il découpe, sélectionne et annote ses séquences et les envoie au staff ; il note son RPE après chaque séance (`lmfc_v29.sql`) et donne son avis après chaque match (`lmfc_v36.sql`). Jamais l'asymétrie, les plis cutanés, le ratio Shirado/Sorensen, les statistiques de visionnage ni le RPE des autres |
 
 `platform_v2.sql` avait fondu `analyste`, `prepa` et `viewer` dans `coach` ; `lmfc_v4.sql` rétablit `prepa`, puis `lmfc_v41.sql` rétablit Analyste vidéo avec des droits limités par équipe, complétés par `lmfc_v42.sql`.
@@ -1204,7 +1211,12 @@ prénom/nom, et les valeurs numériques ne peuvent pas être prises pour un nom.
   **demi portrait** : la moitié du vrai terrain, but en bas, médiane en haut, aux vraies
   proportions. Les éléments restent en coordonnées paysage (`portraitSpan()`, `getPos`,
   `applyBaseTransform`) : un pion garde sa place quand on change de vue. **Paramètres** règle la vue
-  par défaut.
+  par défaut. **Salle** (`tactical-gym.js`, `lmfc_v86.sql`) : une salle de sport vue de dessus (dalles,
+  murs, zones de tapis) et son groupe « Salle » dans *Matériel* : 22 objets dessinés au canvas
+  (haltère, barre, kettlebell, banc, tapis, mini-trampoline, élastique, swiss ball, médecine-ball,
+  roue abdominale, box, bosu, step, sangles, plateau, rouleau, vélo, tapis de course, rameur,
+  presse, rack, poulie), icônes comprises ; « Ajouter aux schémas » y crée un schéma de salle.
+  `?template=<id>` rouvre le dessin d'un schéma de la Bibliothèque (le réathlé : « Ouvrir dans le tableau »).
 - **Rotation** : matériel, zones, textes, logos et tracés ont une poignée ronde au-dessus de
   leur cadre ; la glisser les fait tourner sur 360°, l'angle s'affiche pendant le geste, aimant
   tous les 15° (Alt : angle libre). Le bouton « 90° » reste. L'angle (`rot`) est le même à

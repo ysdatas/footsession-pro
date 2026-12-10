@@ -60,7 +60,9 @@ let PROC_SCHEMA = null;  // ligne tactical_schemas existante (vidéo liée)
    enregistrement (session-edit-page.js). */
 const DRAFT = /^[a-f0-9]{8,32}$/.test(new URLSearchParams(location.search).get('draft') || '')
   ? new URLSearchParams(location.search).get('draft') : null;
-const LS_KEY = 'tb_' + (PROC || (EXO ? 'exo_' + EXO : DRAFT ? 'draft_' + DRAFT : 'scratch'));
+/* Schéma de la Bibliothèque ouvert sur le tableau (?template=, lmfc_v86.sql) : son dessin, sans lien enregistré. */
+const TPL_ID = Number(new URLSearchParams(location.search).get('template')) || null;
+const LS_KEY = 'tb_' + (PROC || (EXO ? 'exo_' + EXO : DRAFT ? 'draft_' + DRAFT : TPL_ID ? 'tpl_' + TPL_ID : 'scratch'));
 
 /* ---------- Tailles ----------
    Réglées au curseur, ici comme dans Paramètres, entre ces bornes. */
@@ -120,6 +122,7 @@ function applyBaseTransform() {
 }
 
 function resizeCanvas() {
+  gymSync();   // tactical-gym.js : palette « Salle »
   const dpr = window.devicePixelRatio || 1;
   canvas.width = curW() * dpr;
   canvas.height = curH() * dpr;
@@ -145,7 +148,9 @@ function fitCanvas() {
   canvas.style.height = `${h}px`;
   // Fond de la scène : même herbe, même échelle, calée sur le canvas.
   const left = canvas.offsetLeft, top = canvas.offsetTop, tile = GRASS_TILE * k;
-  stage.style.backgroundImage = `linear-gradient(${GRASS_SHADE}, ${GRASS_SHADE}), url(${grassUrl()})`;
+  stage.style.backgroundImage = state.view === 'salle' ? 'none'   // salle : le sol sombre autour (tactical-gym.js)
+    : `linear-gradient(${GRASS_SHADE}, ${GRASS_SHADE}), url(${grassUrl()})`;
+  stage.style.backgroundColor = state.view === 'salle' ? '#1b1e22' : '';
   stage.style.backgroundSize = `auto, ${tile}px ${tile}px`;
   stage.style.backgroundPosition = `0 0, ${left}px ${top}px`;
   if (state.selIds?.length) positionSelBar();
@@ -190,6 +195,7 @@ function grassUrl() { return grassDataUrl || (grassDataUrl = grassTile.toDataURL
 const GRASS_SHADE = 'rgba(0,0,0,0.16)';   // hors des lignes : herbe un peu plus sombre
 
 function drawPitch() {
+  if (state.view === 'salle') return drawGymFloor(ctx);   // tactical-gym.js
   // Pelouse texturée partout, plus sombre hors du terrain.
   ctx.fillStyle = grassPattern;
   ctx.fillRect(0, 0, LW, LH);
@@ -695,7 +701,7 @@ function drawEquip(it) {
       for (let j = 0; j < 5; j++) { const pa = ea + Math.PI + j * 2 * Math.PI / 5; const px = ex + Math.cos(pa) * s * 0.2, py = ey + Math.sin(pa) * s * 0.2; j ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
       ctx.closePath(); ctx.fill();
     }
-  }
+  } else drawGymEquip(ctx, it.kind, x, y, s, it.color);   // matériel de salle (tactical-gym.js)
   ctx.restore();
   if (it.label) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '600 12px Inter'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; txt(it.label, x, y + s * 2); }
 }
@@ -2662,7 +2668,9 @@ function applyPrefs(prefs) {
 async function boot() {
   const ctx = await requireAuth();
   if (!ctx) return;
-  CAN_EDIT = canEditTeamContent(ctx.profile.role);
+  // Réathlé : il dessine et garde ses schémas de salle, jamais ceux d'une séance ou d'un joueur.
+  const REATHLE = ctx.profile.role === 'reathle';
+  CAN_EDIT = canEditTeamContent(ctx.profile.role) || (REATHLE && !PROC && !EXO && !DRAFT);
   CLUB_ID = ctx.profile.club_id;
   applyPrefs(ctx.profile.prefs);
   document.getElementById('uName') && (document.getElementById('uName').textContent = ctx.profile.nom || 'Utilisateur');
@@ -2703,11 +2711,23 @@ async function boot() {
     const name = new URLSearchParams(location.search).get('name');
     $('#tbContext').textContent = `Brouillon${name ? ` du procédé « ${name} »` : ''} — séance pas encore enregistrée`;
   }
+  if (TPL_ID) {
+    const { data: tpl, error } = await sb.from('exercise_templates').select('nom, canvas_json').eq('id', TPL_ID).maybeSingle();
+    if (error || !tpl) { if (error) console.error('Schéma illisible', error); toast('Schéma introuvable ou réservé à son auteur.', 'error'); }
+    else {
+      $('#tbContext').textContent = `Schéma « ${tpl.nom} » : « Ajouter aux schémas » en garde une copie`;
+      if (tpl.canvas_json) { deserialize(tpl.canvas_json); loaded = true; }
+    }
+  }
   if (!loaded) {
     const ls = localStorage.getItem(LS_KEY);
     if (ls) { try { deserialize(JSON.parse(ls)); loaded = true; } catch (e) {} }
   }
-  if (!loaded && window.matchMedia('(max-width: 700px) and (orientation: portrait)').matches) {
+  if (!loaded && REATHLE) {
+    state.view = 'salle';
+    $$('#viewGroup .tb-tool').forEach(x => x.classList.toggle('active', x.dataset.view === state.view));
+  }
+  if (!loaded && !REATHLE && window.matchMedia('(max-width: 700px) and (orientation: portrait)').matches) {
     state.view = 'horizontal';
     $$('#viewGroup .tb-tool').forEach(x => x.classList.toggle('active', x.dataset.view === state.view));
   }

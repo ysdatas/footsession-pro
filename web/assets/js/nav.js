@@ -32,8 +32,8 @@ const NAV_ITEMS = [
   { key: 'performance', href: 'comparaison',    label: 'Performance',       roles: [...ALL_STAFF, VIDEO_ANALYST, READER] },
   { key: 'videos',      href: 'videos',         label: 'Vidéos joueurs',    roles: [...STAFF_ROLES, VIDEO_ANALYST, READER] },
   { key: 'library',     href: 'bibliotheque',   label: 'Bibliothèque vidéo', roles: COACH_INTERFACE },   // lecture selon les droits accordés
-  { key: 'schemas',     href: 'schemas',        label: 'Bibliothèque de schémas', roles: COACH_TOOLS },   // schémas enregistrés (session-templates.js)
-  { key: 'tactical',    href: 'tactical-board', label: 'Tableau tactique',  roles: COACH_TOOLS },
+  { key: 'schemas',     href: 'schemas',        label: 'Bibliothèque de schémas', roles: [...COACH_TOOLS, REHAB] },   // schémas enregistrés (session-templates.js) ; réathlé : ceux de salle (lmfc_v86.sql)
+  { key: 'tactical',    href: 'tactical-board', label: 'Tableau tactique',  roles: [...COACH_TOOLS, REHAB] },   // réathlé : vue « Salle »
   { key: 'analytics',   href: 'analytics',      label: 'Bilan & Analytics', roles: COACH_TOOLS },
   { key: 'faq',         href: 'faq',            label: 'FAQ',               roles: [...ALL_STAFF, VIDEO_ANALYST, READER, REHAB] },
   { key: 'club',        href: 'club',           label: 'Mon club',          roles: ['admin'] },
