@@ -19,10 +19,20 @@
    annotation non enregistrée est protégée, tout le montage se défait
    (↶) et se rétablit (↷).
 
-   Capsules à la suite : sous la vidéo source, « Enchaîner » lit les
-   séquences l'une après l'autre, sans pause ni flèche, comme une seule
-   vidéo (temps et durée comptés sur l'ensemble). Joueur : celles que
-   le staff a créées (import XML ou à la main), pas les siennes.
+   Enchaînement : sous la vidéo source, « Tout enchaîner » lit les
+   séquences cochées dans la liste (toutes au départ) l'une après
+   l'autre, sans pause, comme une seule vidéo. La timeline représente
+   alors le temps cumulé des séquences choisies (17 min d'un match de
+   1 h 30), avec un repère fin à chaque jointure : toucher ou glisser
+   n'importe où convertit ce temps global en (séquence, instant de la
+   source), et l'inverse pour la position. ±5 s, séquence précédente /
+   suivante, Stop (retour au début de l'enchaînement) ; rien n'est
+   recopié, seule la vidéo source est lue. Arrêts sur image et
+   habillage de chaque séquence restent joués. Chaque séquence lue
+   ouvre sa propre lecture (événement « vw-sequence », lu par
+   video-tracking.js) : le compteur « séquences regardées » avance.
+   Joueur : celles que le staff a créées (import XML ou à la main),
+   pas les siennes.
 
    readOnly (lecteur, consultation seule) : on regarde, image par image,
    au ralenti, en plein écran, habillage, analyse et retour du staff
@@ -63,7 +73,7 @@ const VW_ICON = {
 const vwIc = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${VW_ICON[k]}</svg>`;
 const vwDate = (d) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 /* Ce qu'un compte en consultation seule peut faire : regarder. */
-const VW_VIEW_ACTS = new Set(['toggle', 'stop', 'chain', 'chain-stop', 'nav-prev', 'nav-next', 'rate', 'fullscreen', 'frame-back', 'frame-fwd', 'precise', 'to-source', 'sheet-close']);
+const VW_VIEW_ACTS = new Set(['toggle', 'stop', 'chain', 'chain-stop', 'chain-prev', 'chain-next', 'back5', 'fwd5', 'pick-all', 'nav-prev', 'nav-next', 'rate', 'fullscreen', 'frame-back', 'frame-fwd', 'precise', 'to-source', 'sheet-close']);
 /* Liste des séquences sous la vidéo source : toucher une carte place la lecture à son début (rien ne s'ouvre) ;
    « Ouvrir » l'ouvre ; « Télécharger » en fait un fichier MP4 (video-compile.js, avec son habillage). */
 
@@ -81,7 +91,8 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   const staff = mode === 'staff';
   const tu = (toi, vous) => (staff ? vous : toi);   // le joueur est tutoyé, le staff vouvoyé
   const w = { seqs: [], cur: null, ui: 'view', sel: null, stopAt: null, holding: null, holdTimer: 0,
-    rate: 0, shownKey: null, precise: false, busy: false, save: '', fresh: null, at: null, chain: null };
+    rate: 0, shownKey: null, precise: false, busy: false, save: '', fresh: null, at: null, chain: null,
+    skip: new Set(), trackSeq: null };   // skip : séquences décochées, laissées hors de l'enchaînement
 
   root.innerHTML = `
     <div class="vw${staff ? ' is-staff' : ''}">
@@ -97,8 +108,12 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
         <div class="vw-panel" data-el="panel">
           <div class="vw-controls">
             ${nav ? `<button class="vw-ctl" type="button" data-act="nav-prev" aria-label="Séquence précédente" title="Précédent"${nav.index > 0 ? '' : ' disabled'}>${vwIc('skip-prev')}</button>` : ''}
+            <button class="vw-ctl vw-chain-only" type="button" data-act="chain-prev" aria-label="Séquence précédente de l’enchaînement" title="Séquence précédente">${vwIc('skip-prev')}</button>
             <button class="vw-ctl vw-play" type="button" data-act="toggle" aria-label="Lecture">${vwIc('play')}</button>
             <button class="vw-ctl" type="button" data-act="stop" aria-label="Stop : retour au début" title="Stop">${vwIc('stop')}</button>
+            <button class="vw-ctl vw-chain-only" type="button" data-act="chain-next" aria-label="Séquence suivante de l’enchaînement" title="Séquence suivante">${vwIc('skip-next')}</button>
+            <button class="vw-ctl vw-chain-only vw-rate" type="button" data-act="back5" aria-label="Reculer de 5 secondes" title="Reculer de 5 s">−5</button>
+            <button class="vw-ctl vw-chain-only vw-rate" type="button" data-act="fwd5" aria-label="Avancer de 5 secondes" title="Avancer de 5 s">+5</button>
             ${nav ? `<button class="vw-ctl" type="button" data-act="nav-next" aria-label="Séquence suivante" title="Suivant"${nav.index < nav.total - 1 ? '' : ' disabled'}>${vwIc('skip-next')}</button>
             <span class="vw-navpos" aria-live="polite" title="${escapeHtml(nav.label || 'Séquence')}">${nav.index + 1} / ${nav.total}</span>` : ''}
             <span class="vw-time"><span data-el="time">0:00</span><span class="vw-time-total" data-el="total"> / 0:00</span></span>
@@ -140,16 +155,19 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   });
   const cur = () => w.seqs.find(s => s.id === w.cur) || null;
   const range = (s = cur()) => (s ? { start: Number(s.start_sec), end: Number(s.end_sec) } : null);
-  /* Habillage de la séquence ouverte (seulement ce qui tombe dans sa portion). */
-  const frames = () => {
-    const r = range(); if (!r) return [];
-    return (cur().drawings || []).map(normFrame).filter(f => f.t >= r.start - .05 && f.t <= r.end + .05);
+  /* Habillage de la séquence ouverte, ou de celle que lit l'enchaînement (seulement ce qui tombe dans sa portion). */
+  const shown = () => (w.chain ? w.chain.list[w.chain.i] : cur());
+  const seqFrames = (s) => {
+    const r = range(s); if (!r) return [];
+    return (s.drawings || []).map(normFrame).filter(f => f.t >= r.start - .05 && f.t <= r.end + .05);
   };
+  const frames = () => seqFrames(shown());
   const canDelete = (s) => staff || s.created_by === userId;
   const viewer = staff ? 'staff' : 'player';
   const selecting = () => w.ui === 'select' || w.ui === 'trim';
   const tl = createTimeline($w('[data-el="timeline"]'), {
-    onSeek: (t) => { chainStop(); endHold(); if (!vid.paused) vid.pause(); w.stopAt = null; seekTo(t); },
+    // Enchaînement : t est un temps de l'ensemble, converti en (séquence, instant de la source) ; on reste dans le mode.
+    onSeek: (t) => { if (w.chain) return chainSeek(t); endHold(); if (!vid.paused) vid.pause(); w.stopAt = null; seekTo(t); },
     onTrim: (field, t, done) => {
       if (!w.sel) return;
       endHold(); if (!vid.paused) vid.pause(); w.stopAt = null;
@@ -157,7 +175,14 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
       seekTo(t); syncSelText();
       if (done) syncTimeline();
     },
-    onGesture: (on, kind) => shell.classList.toggle('is-trimming', on && kind === 'trim'),
+    onGesture: (on, kind) => {
+      shell.classList.toggle('is-trimming', on && kind === 'trim');
+      // Enchaînement : la lecture s'interrompt le temps du geste, puis reprend là où on a lâché.
+      if (!w.chain || kind !== 'seek') return;
+      if (on) { w.chain.resume = !vid.paused || !!w.holding; endHold(); vid.pause(); return; }
+      flushSeek();
+      if (w.chain.resume) { w.chain.resume = false; chainPlay(); }
+    },
   });
   // Staff : ce que le joueur a réellement regardé et revu (video-heat.js, lmfc_v89.sql), au-dessus de la timeline.
   let heatDraw = null;
@@ -254,14 +279,18 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
         : `<span class="vw-sent-line">${vwIc('check')}<span>Envoyée le ${escapeHtml(vwDate(s.submitted_at))} | ${SEQ_STATUS[st].label}</span></span>`}`;
   }
   const chainBtn = () => {
-    const n = chainList().length;
-    if (n < 2) return '';
-    return w.chain ? `<button class="btn vw-cta" type="button" data-act="chain-stop">${vwIc('stop')}<span>Arrêter l’enchaînement</span></button>`
-      : `<button class="btn btn-primary vw-cta" type="button" data-act="chain">${vwIc('play')}<span>${staff ? 'Enchaîner les séquences' : 'Enchaîner les capsules'} (${n})</span></button>`;
+    const all = chainList().length;
+    if (all < 2) return '';
+    if (w.chain) return `<button class="btn vw-cta" type="button" data-act="chain-stop">${vwIc('stop')}<span>Arrêter l’enchaînement</span></button>`;
+    const list = chainPicked(), n = list.length, total = list.reduce((a, x) => a + seqLen(x), 0);
+    return `<button class="btn btn-primary vw-cta" type="button" data-act="chain"${n ? '' : ' disabled'}>${vwIc('play')}<span>${n === all
+      ? `Tout enchaîner (${n})` : `Enchaîner la sélection (${n} / ${all})`}${n ? ` | ${fmtDur(total)}` : ''}</span></button>`;
   };
-  const clipCard = (s) => {
+  /* pick : la case « à enchaîner » (séquences que l'enchaînement peut lire). */
+  const clipCard = (s, pick = false) => {
     const r = range(s), n = (s.drawings || []).length, name = s.label || 'Séquence';
-    return `<div class="vw-clip${s.id === w.cur ? ' is-current' : ''}${s.id === w.at ? ' is-at' : ''}" data-clip="${s.id}">
+    return `<div class="vw-clip${s.id === w.cur ? ' is-current' : ''}${s.id === w.at ? ' is-at' : ''}${pick && w.skip.has(s.id) ? ' is-skip' : ''}" data-clip="${s.id}">
+      ${pick ? `<label class="vw-clip-pick" title="À enchaîner"><input type="checkbox" data-pick="${s.id}"${w.skip.has(s.id) ? '' : ' checked'} aria-label="${escapeHtml(`Enchaîner ${name}`)}"></label>` : ''}
       <button type="button" class="vw-clip-main" data-seek="${s.id}" aria-label="${escapeHtml(`${name} : placer la lecture à ${fmtT(r.start)}`)}">
         ${thumbHtml(src, r.start, fmtDur(r.end - r.start), s.thumb)}
         <span class="vw-clip-body">
@@ -279,9 +308,13 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   function renderSide() {
     const side = $w('[data-el="side"]'), s = cur();
     if (!s) {
+      const chainable = chainList(), picks = chainable.length >= 2 ? new Set(chainable.map(x => x.id)) : null;
       side.innerHTML = `
-        <h3 class="vw-title">Séquences de cette vidéo ${w.seqs.length ? `<span>(${w.seqs.length})</span>` : ''}</h3>
-        ${w.seqs.length ? `<div class="vw-clips">${w.seqs.map(clipCard).join('')}</div>`
+        <div class="vw-side-head">
+          <h3 class="vw-title">Séquences de cette vidéo ${w.seqs.length ? `<span>(${w.seqs.length})</span>` : ''}</h3>
+          ${picks ? `<button type="button" class="btn btn-sm" data-act="pick-all">${pickAllLabel()}</button>` : ''}
+        </div>
+        ${w.seqs.length ? `<div class="vw-clips">${w.seqs.map(x => clipCard(x, !!picks?.has(x.id))).join('')}</div>`
           : readOnly ? '<p class="vw-empty">Aucune séquence.</p>'
           : staff ? '<p class="vw-empty">Aucune séquence. « Sélectionner une portion » pour en créer une.</p>'
           : '<ol class="vw-steps"><li>Sélectionne une portion</li><li>Annote ta séquence</li><li>Envoie-la au staff</li></ol>'}`;
@@ -330,12 +363,21 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   function syncTimeline() {
     const s = cur();
     const tmode = selecting() ? 'select' : s ? 'clip' : 'view';
-    $w('[data-el="heat"]')?.classList.toggle('hidden', tmode === 'select');   // la sélection peut zoomer la timeline
+    // La sélection peut zoomer la timeline ; l'enchaînement n'a plus le temps de la source : pas de courbe.
+    $w('[data-el="heat"]')?.classList.toggle('hidden', tmode === 'select' || !!w.chain);
+    if (w.chain) {
+      // Une seule barre de 0 au temps cumulé, comme une séquence ; habillage et jointures en temps de l'ensemble.
+      const c = w.chain;
+      tl.update({ mode: 'clip', duration: c.total, zoom: false, range: { start: 0, end: c.total },
+        seqs: [], frames: chainFrames(), ticks: c.cum.slice(1) });
+      tl.setTime(chainAt());
+      return;
+    }
     if (tmode !== 'select') heatDraw?.(range(s));   // séquence ouverte : sa portion seulement
     tl.update({
       mode: tmode, duration: vid.duration || 0, zoom: w.precise,
       range: tmode === 'select' ? w.sel : range(s),
-      seqs: w.seqs.filter(x => !(w.ui === 'trim' && x.id === w.cur)), frames: frames(),
+      seqs: w.seqs.filter(x => !(w.ui === 'trim' && x.id === w.cur)), frames: frames(), ticks: [],
     });
   }
   function setSave(state) {
@@ -350,7 +392,13 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     seekTarget = Math.max(0, Math.min(vid.duration || t, t));
     if (!seekRaf) seekRaf = requestAnimationFrame(() => { seekRaf = 0; vid.currentTime = seekTarget; });
   }
-  const playRange = () => (selecting() ? null : range());
+  /* Le déplacement en attente, tout de suite (avant de relancer la lecture). */
+  function flushSeek() {
+    if (!seekRaf) return;
+    cancelAnimationFrame(seekRaf); seekRaf = 0;
+    vid.currentTime = seekTarget;
+  }
+  const playRange = () => (selecting() ? null : range(shown()));
   /* À l'arrêt : l'annotation de l'instant affiché. En lecture : celles dont
      la durée couvre l'instant (les arrêts sur image se jouent à part). */
   function paintAt(t, playing) {
@@ -367,10 +415,14 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     if (f) return hold(f);
     lastT = t;
     if (w.stopAt !== null && t >= w.stopAt) {
-      if (w.chain && w.chain.i < w.chain.list.length - 1) chainGo(w.chain.i + 1);   // capsule suivante, sans pause
-      else { vid.pause(); w.stopAt = null; if (w.chain) chainStop(); }
+      if (w.chain && w.chain.i < w.chain.list.length - 1) {   // séquence suivante, sans pause
+        chainGo(w.chain.i + 1, true);
+        return requestAnimationFrame(tick);
+      }
+      vid.pause(); w.stopAt = null;   // fin : l'enchaînement reste ouvert, Lecture le reprend au début
+      if (w.chain) w.stopAt = Number(w.chain.list[w.chain.i].end_sec);
     }
-    paintAt(t, true); tl.setTime(t); syncTime();
+    paintAt(t, true); tl.setTime(tlTime()); syncTime();
     requestAnimationFrame(tick);
   }
   function hold(f) {
@@ -422,7 +474,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   vid.addEventListener('play', () => { lastT = vid.currentTime; syncPlay(); requestAnimationFrame(tick); });
   vid.addEventListener('pause', syncPlay);
   vid.addEventListener('seeked', () => {
-    lastT = vid.currentTime; tl.setTime(vid.currentTime); syncTime();
+    lastT = vid.currentTime; tl.setTime(tlTime()); syncTime();
     if (vid.paused) paintAt(vid.currentTime, false);
     keepThumb();
   });
@@ -445,10 +497,30 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   // Toucher la vidéo : lecture / pause (pendant l'annotation, on dessine).
   vid.addEventListener('click', togglePlay);
 
-  /* ---------- Capsules à la suite (vue source) ---------- */
+  /* ---------- Enchaînement (vue source) ----------
+     w.chain = { list, cum, total, i } : cum[k] = début de la k-ième séquence dans le temps de
+     l'ensemble, total = durée cumulée. La vidéo lue reste la source : seuls les temps sont convertis. */
   const chainList = () => w.seqs.filter(x => staff || x.created_by !== userId)
     .sort((a, b) => a.start_sec - b.start_sec || a.id - b.id);
+  const chainPicked = () => chainList().filter(x => !w.skip.has(x.id));
   const seqLen = (x) => Number(x.end_sec) - Number(x.start_sec);
+  const pickAllLabel = () => (chainList().some(x => w.skip.has(x.id)) ? 'Tout cocher' : 'Tout décocher');
+  function chainOf(list) {
+    const cum = []; let total = 0;
+    for (const x of list) { cum.push(total); total += seqLen(x); }
+    return { list, cum, total };
+  }
+  /* Temps de l'ensemble ↔ (séquence, instant de la source). */
+  function chainAt() {
+    const c = w.chain, s = c.list[c.i];
+    return c.cum[c.i] + Math.min(Math.max(vid.currentTime - Number(s.start_sec), 0), seqLen(s));
+  }
+  const tlTime = () => (w.chain ? chainAt() : vid.currentTime);
+  function chainFrames() {
+    const c = w.chain;
+    return c.list.flatMap((s, k) => seqFrames(s).map(f => ({ ...f, t: c.cum[k] + Math.max(0, f.t - Number(s.start_sec)),
+      d: Math.min(f.d, Math.max(.1, Number(s.end_sec) - f.t)) })));
+  }
   function chainMark() {
     const c = w.chain?.list[w.chain.i], lbl = $w('[data-el="chainlbl"]');
     w.at = c?.id ?? w.at;
@@ -456,41 +528,100 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     if (c) root.querySelector(`.vw-clip[data-clip="${c.id}"]`)?.classList.add('is-at');
     lbl.classList.toggle('hidden', !c);
     lbl.textContent = c ? `${w.chain.i + 1} / ${w.chain.list.length} · ${c.label || 'Séquence'}` : '';
+    const next = $w('[data-act="chain-next"]');
+    if (next) next.disabled = !c || w.chain.i >= w.chain.list.length - 1;
+    // Suivi (video-tracking.js) : une lecture par séquence lue, pour « séquences regardées ».
+    const id = c?.id ?? null;
+    if (id !== w.trackSeq) { w.trackSeq = id; vid.dispatchEvent(new CustomEvent('vw-sequence', { detail: { seqId: id } })); }
   }
-  function chainGo(i) {
+  /* Au début de la séquence i ; play : relancer la lecture (sinon l'état actuel est gardé). */
+  function chainGo(i, play = !vid.paused || !!w.holding) {
     const c = w.chain.list[i];
-    endHold();
+    endHold(); flushSeek();
     w.chain.i = i; w.stopAt = Number(c.end_sec); lastT = Number(c.start_sec) - .01;
     vid.currentTime = Number(c.start_sec);
-    chainMark(); syncTime();
+    chainMark(); syncTime(); tl.setTime(chainAt());
+    if (!play) return;
+    const first = frames().find(f => f.freeze && Math.abs(f.t - Number(c.start_sec)) < .05);
+    if (first) return hold(first);   // arrêt sur image dès la première image
     if (vid.paused) vid.play().catch(() => {});
   }
+  /* Aller à l'instant vt de l'ensemble (timeline, ±5 s, Stop). Pendant un glissé, le
+     déplacement est groupé par image ; sinon il est immédiat, pour que tick() ne compare
+     jamais l'ancien instant à la fin de la nouvelle séquence. */
+  function chainSeek(vt) {
+    const c = w.chain;
+    vt = Math.min(Math.max(vt, 0), c.total);
+    let i = c.cum.findIndex((a, k) => vt < a + seqLen(c.list[k]));
+    if (i < 0) i = c.list.length - 1;
+    const s = c.list[i], t = Number(s.start_sec) + Math.min(vt - c.cum[i], seqLen(s));
+    endHold();
+    c.i = i; w.stopAt = Number(s.end_sec); lastT = t;
+    if (tl.busy) seekTo(t); else { flushSeek(); vid.currentTime = t; syncTime(); }
+    chainMark(); tl.setTime(vt);
+  }
+  function chainPlay() {
+    const c = w.chain, s = c.list[c.i], t = vid.currentTime;
+    if (t >= Number(s.end_sec) - .05) return chainGo(c.i < c.list.length - 1 ? c.i + 1 : 0, true);   // fin : la suivante, ou tout reprendre
+    if (t < Number(s.start_sec) - .05) return chainGo(c.i, true);
+    w.stopAt = Number(s.end_sec);
+    vid.play().catch(() => {});
+  }
   function chainStart() {
-    const list = chainList();
+    const list = chainPicked();
     if (!list.length || cur()) return;
-    w.chain = { list, i: 0 };
-    renderActions();
-    chainGo(0);
+    w.chain = { ...chainOf(list), i: 0 };
+    shell.classList.add('is-chaining');
+    renderActions(); syncTimeline();
+    chainGo(0, true);
   }
   function chainStop() {
     if (!w.chain) return;
+    endHold();
     w.chain = null; w.stopAt = null;
-    chainMark(); renderActions(); syncTime();
+    shell.classList.remove('is-chaining');
+    chainMark(); renderActions(); syncTimeline(); syncTime(); tl.setTime(vid.currentTime);
   }
   function chainToggle() {
     if (!vid.paused) return vid.pause();
-    const c = w.chain.list[w.chain.i], t = vid.currentTime;
-    if (t < Number(c.start_sec) - .05 || t >= Number(c.end_sec) - .05) return chainGo(w.chain.i);
-    w.stopAt = Number(c.end_sec);
-    vid.play().catch(() => {});
+    if (w.holding) { endHold(); return vid.play().catch(() => {}); }
+    chainPlay();
   }
-  /* Temps et durée sur l'ensemble des capsules : une seule vidéo pour celui qui regarde. */
+  /* Précédent : au début de la séquence en cours, ou la précédente si on y est déjà (2 s). */
+  function chainStep(dir) {
+    const c = w.chain, s = c.list[c.i];
+    if (dir > 0) return c.i < c.list.length - 1 && chainGo(c.i + 1);
+    chainGo(c.i > 0 && vid.currentTime - Number(s.start_sec) < 2 ? c.i - 1 : c.i);
+  }
+  /* Cases cochées changées pendant l'enchaînement : la liste est refaite, la position gardée si possible. */
+  function chainRebuild() {
+    if (!w.chain) return;
+    const list = chainPicked();
+    if (!list.length) { vid.pause(); return chainStop(); }
+    const was = w.chain.list[w.chain.i];
+    let i = list.findIndex(x => x.id === was.id);
+    const kept = i >= 0;
+    if (!kept) i = list.findIndex(x => x.start_sec > was.start_sec || (x.start_sec === was.start_sec && x.id > was.id));
+    if (i < 0) i = list.length - 1;
+    w.chain = { ...chainOf(list), i };
+    syncTimeline();
+    if (kept) { chainMark(); syncTime(); } else chainGo(i);
+  }
+  function setPick(id, on) {
+    if (on) w.skip.delete(id); else w.skip.add(id);
+    root.querySelector(`.vw-clip[data-clip="${id}"]`)?.classList.toggle('is-skip', !on);
+  }
+  function syncPicks() {
+    const b = $w('[data-act="pick-all"]');
+    if (b) b.textContent = pickAllLabel();
+    chainRebuild();
+    if (!w.chain) renderActions();
+  }
+  /* Temps et durée sur l'ensemble des séquences : une seule vidéo pour celui qui regarde. */
   function chainTime() {
-    const L = w.chain.list, c = L[w.chain.i];
-    const before = L.slice(0, w.chain.i).reduce((a, x) => a + seqLen(x), 0);
-    const at = before + Math.min(Math.max(vid.currentTime - Number(c.start_sec), 0), seqLen(c));
+    const at = chainAt();
     $w('[data-el="time"]').textContent = fmtT(at);
-    $w('[data-el="total"]').textContent = ` / ${fmtT(L.reduce((a, x) => a + seqLen(x), 0))}`;
+    $w('[data-el="total"]').textContent = ` / ${fmtT(w.chain.total)}`;
     $w('[data-el="ptime"]').textContent = fmtTP(at);
   }
 
@@ -638,7 +769,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   };
   function enter(seq, ui = 'view', annotFrame = null) {
     if (w.ui === 'annotate' && ui !== 'annotate') annot?.stop();
-    if (w.chain) { w.chain = null; chainMark(); }
+    if (w.chain) { w.chain = null; shell.classList.remove('is-chaining'); chainMark(); }
     closeSheet();
     endHold(); if (!vid.paused) vid.pause(); w.stopAt = null;
     const prev = w.cur;
@@ -813,7 +944,15 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     if (act === 'toggle') return togglePlay();
     if (act === 'chain') return chainStart();
     if (act === 'chain-stop') { vid.pause(); return chainStop(); }
-    if (act === 'stop' && w.chain) { vid.pause(); chainStop(); vid.currentTime = 0; return; }
+    if (act === 'pick-all') {
+      const on = chainList().some(x => w.skip.has(x.id));
+      chainList().forEach(x => setPick(x.id, on));
+      root.querySelectorAll('[data-pick]').forEach(c => { c.checked = on; });
+      return syncPicks();
+    }
+    if (w.chain && (act === 'chain-prev' || act === 'chain-next')) return chainStep(act === 'chain-next' ? 1 : -1);
+    if (w.chain && (act === 'back5' || act === 'fwd5')) return chainSeek(chainAt() + (act === 'fwd5' ? 5 : -5));
+    if (act === 'stop' && w.chain) { vid.pause(); return chainSeek(0); }   // retour au début de l'enchaînement, sans en sortir
     if (act === 'stop') { endHold(); vid.pause(); w.stopAt = null; vid.currentTime = playRange()?.start ?? 0; return; }
     if (act === 'nav-prev' || act === 'nav-next') return nav?.onStep(act === 'nav-next' ? 1 : -1);
     if (act === 'rate') return cycleRate();
@@ -858,6 +997,8 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     if (e.target.matches('[data-el="note"]')) { clearTimeout(noteTimer); noteTimer = setTimeout(saveNote, 900); }
   });
   root.addEventListener('change', (e) => {
+    // Case « à enchaîner » : aussi en consultation seule (on ne fait que regarder).
+    if (e.target.matches('[data-pick]')) { setPick(Number(e.target.dataset.pick), e.target.checked); return syncPicks(); }
     const s = cur(); if (!s || readOnly) return;
     if (e.target.matches('[data-el="note"]')) return saveNote();
     if (e.target.matches('[data-el="label"]')) {
@@ -869,7 +1010,8 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   root.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.matches('[data-el="label"]')) { e.preventDefault(); e.target.blur(); }
   });
-  // Clavier (ordinateur) : Espace lecture/pause, virgule et point image par image, Échap.
+  // Clavier (ordinateur) : Espace lecture/pause, virgule et point image par image, Échap ;
+  // pendant l'enchaînement, ← → reculent et avancent de 5 s.
   const onKey = (e) => {
     if (!vid.isConnected) return document.removeEventListener('keydown', onKey);
     if (!root.offsetParent) return;
@@ -880,6 +1022,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     if (e.key === ' ') { e.preventDefault(); togglePlay(); }
     else if (e.key === ',') step(-1);
     else if (e.key === '.') step(1);
+    else if (w.chain && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); chainSeek(chainAt() + (e.key === 'ArrowRight' ? 5 : -5)); }
   };
   document.addEventListener('keydown', onKey);
 

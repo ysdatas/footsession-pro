@@ -217,6 +217,10 @@
 .vw-precise { padding: 6px; border: 1px solid var(--gold-border); border-radius: var(--radius-md); background: rgba(var(--gold-rgb), .05); flex-wrap: wrap; }
 .vw-ptime { min-width: 64px; text-align: center; font: 600 var(--fs-lg)/1 var(--font-main); font-variant-numeric: tabular-nums; color: var(--gold-light); }
 .vw-sel-only { display: none; }
+/* Enchaînement : séquence précédente / suivante et ±5 s, à la place de Précédent / Suivant de la liste. */
+.vw-chain-only { display: none; }
+.vw.is-chaining .vw-chain-only { display: inline-flex; }
+.vw.is-chaining [data-act="nav-prev"], .vw.is-chaining [data-act="nav-next"], .vw.is-chaining .vw-navpos { display: none; }
 .vw[data-ui="select"] .vw-sel-only, .vw[data-ui="trim"] .vw-sel-only { display: inline-flex; }
 @media (max-width: 420px) {
   .vw-controls { gap: 4px; }
@@ -269,6 +273,8 @@ body.pa-body:has(.vw[data-ui="select"]) .pa-tabbar, body.pa-body:has(.vw[data-ui
 .vt[data-mode="clip"] .vt-fill { background: rgba(var(--gold-rgb), .22); }
 .vt-segs i { position: absolute; top: 50%; height: 8px; margin-top: -4px; background: rgba(var(--gold-rgb), .35); border-radius: 4px; pointer-events: none; }
 .vt-range, .vt-handle { display: none; }
+/* Enchaînement : jointures entre séquences, en trait fin. */
+.vt-ticks i { position: absolute; top: 3px; bottom: 3px; width: 1px; background: rgba(255, 255, 255, .45); pointer-events: none; }
 .vt-marks i { position: absolute; top: 4px; height: 5px; border-radius: 3px; background: var(--gold-light); box-shadow: 0 0 0 1px rgba(0, 0, 0, .4); pointer-events: none; }
 .vt-head { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; background: #fff; z-index: 3; pointer-events: none; box-shadow: 0 0 6px rgba(0, 0, 0, .7); }
 .vt-head::before { content: ''; position: absolute; top: -5px; left: 50%; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: #fff; }
@@ -389,6 +395,11 @@ body.pa-body:has(.vw.is-annotating) { padding-bottom: env(safe-area-inset-bottom
   display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 0; text-align: left; padding: 8px;
   border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; cursor: pointer;
 }
+.vw-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+/* Case « à enchaîner » à gauche de chaque séquence ; décochée, la carte s'efface un peu. */
+.vw-clip-pick { display: flex; align-items: center; justify-content: center; width: 40px; flex-shrink: 0; cursor: pointer; border-right: 1px solid var(--border); }
+.vw-clip-pick input { accent-color: var(--gold); }
+.vw-clip.is-skip .vw-clip-main { opacity: .45; }
 .vw-clip-tools { display: flex; flex-direction: column; gap: 4px; padding: 6px 6px 6px 0; }
 .vw-clip .vthumb { width: 96px; }
 .vw-clip-body { display: grid; gap: 4px; min-width: 0; justify-items: start; }

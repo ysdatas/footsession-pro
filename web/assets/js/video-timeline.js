@@ -6,11 +6,14 @@
      select  « Sélectionner » : la portion choisie est dorée, avec deux
              poignées (début, fin) et sa durée.
      clip    une séquence ouverte : barre fine de 0 à sa durée, comme
-             une vidéo à part entière, avec ses annotations.
+             une vidéo à part entière, avec ses annotations. Sert aussi à
+             l'enchaînement (video-workspace.js) : durée = temps cumulé des
+             séquences, ticks = leurs jointures ; la conversion vers la
+             vidéo source est faite par le poste de travail.
    Un geste = une fonction : tirer une poignée règle la sélection ;
    partout ailleurs, toucher ou glisser déplace la tête de lecture.
      createTimeline(el, { onSeek(t), onTrim(field, t, done), onGesture(on, kind) })
-       .update({ mode, duration, range: { start, end }, seqs, frames, zoom })   .setTime(t)
+       .update({ mode, duration, range: { start, end }, seqs, frames, zoom, ticks })   .setTime(t)
    ============================================================ */
 
 const TL_MIN = 0.5;   // durée minimale d'une séquence (s)
@@ -26,6 +29,7 @@ function createTimeline(el, { onSeek, onTrim, onGesture }) {
       <div class="vt-fill" data-el="fill"></div>
       <div class="vt-segs" data-el="segs"></div>
       <div class="vt-range" data-el="range"><span class="vt-dur" data-el="dur"></span></div>
+      <div class="vt-ticks" data-el="ticks"></div>
       <div class="vt-marks" data-el="marks"></div>
       <button type="button" class="vt-handle is-start" data-h="start" aria-label="Début de la sélection : tirer"><span></span></button>
       <button type="button" class="vt-handle is-end" data-h="end" aria-label="Fin de la sélection : tirer"><span></span></button>
@@ -34,7 +38,7 @@ function createTimeline(el, { onSeek, onTrim, onGesture }) {
     <div class="vt-scale"><span data-el="from"></span><span class="vt-zoomed" data-el="zoomed"></span><span data-el="to"></span></div>`;
   const $t = (s) => el.querySelector(s);
   const track = $t('[data-el="track"]');
-  const st = { mode: 'view', duration: 0, time: 0, range: null, seqs: [], frames: [], zoom: false, drag: null, frozen: null };
+  const st = { mode: 'view', duration: 0, time: 0, range: null, seqs: [], frames: [], ticks: [], zoom: false, drag: null, frozen: null };
 
   /* Fenêtre affichée (secondes de la vidéo source). */
   function win() {
@@ -76,6 +80,7 @@ function createTimeline(el, { onSeek, onTrim, onGesture }) {
     }
     $t('[data-el="marks"]').innerHTML = st.mode === 'clip' ? st.frames.map(f =>
       `<i style="left:${pct(f.t)}%;width:${Math.max(.8, pct(Math.min(f.t + f.d, st.range.end)) - pct(f.t))}%"></i>`).join('') : '';
+    $t('[data-el="ticks"]').innerHTML = (st.ticks || []).map(t => `<i style="left:${pct(t)}%"></i>`).join('');
     setTime(st.time);
   }
   function setTime(t) {

@@ -7,7 +7,9 @@
    Voir supabase/fix_audit_2026_09.sql.
    ============================================================ */
 
-/* seqId : la séquence regardée (« Mes vidéos » → séquence), notée à l'ouverture de la lecture (lmfc_v58.sql). */
+/* seqId : la séquence regardée (« Mes vidéos » → séquence), notée à l'ouverture de la lecture (lmfc_v58.sql).
+   Enchaînement (video-workspace.js) : l'événement « vw-sequence » sur la vidéo donne la séquence lue ;
+   chacune ouvre alors sa propre lecture, pour le compteur « séquences regardées » du staff. */
 function initVideoTracking({ videoId, videoElId, seqId = null }) {
   const video = document.getElementById(videoElId);
   if (!video) return;
@@ -16,6 +18,7 @@ function initVideoTracking({ videoId, videoElId, seqId = null }) {
   let lastReported = 0;
   let heartbeatTimer = null;
   let starting = null;
+  let gen = 0;   // change avec la séquence : une ouverture en cours pour l'ancienne est oubliée
 
   async function track(payload) {
     const { data, error } = await sb.rpc('track_video_view', {
@@ -33,16 +36,19 @@ function initVideoTracking({ videoId, videoElId, seqId = null }) {
 
   async function startView() {
     if (viewId || starting) return starting;
+    const g = gen;
     starting = (async () => {
       try {
         const duration = Number.isFinite(video.duration) ? Math.round(video.duration) : null;
-        viewId = await track({ p_view_id: null, p_duration: duration, ...(seqId ? { p_sequence_id: seqId } : {}) });
+        const id = await track({ p_view_id: null, p_duration: duration, ...(seqId ? { p_sequence_id: seqId } : {}) });
+        if (g !== gen) return;
+        viewId = id;
         lastReported = Math.floor(video.currentTime || 0);
       } catch (e) {
         // Silencieux : le visionnage doit rester fluide même si le suivi échoue.
         console.warn('video-tracking: startView failed', e);
       } finally {
-        starting = null;
+        if (g === gen) starting = null;
       }
     })();
     return starting;
@@ -73,12 +79,13 @@ function initVideoTracking({ videoId, videoElId, seqId = null }) {
   video.addEventListener('seeking', () => { lastT = null; });
   video.addEventListener('seeked', () => { lastT = video.currentTime || 0; });
 
-  async function sendHeartbeat() {
+  /* last : dernier envoi de cette lecture (changement de séquence) : le reste est arrondi, pas reporté. */
+  async function sendHeartbeat(last = false) {
     if (!viewId) return;
     const position = Math.floor(video.currentTime || 0);
     // Secondes entières envoyées ; le reste attend le prochain envoi.
-    const delta = Math.min(30, Math.floor(played));
-    played -= delta;
+    const delta = Math.min(30, last ? Math.round(played) : Math.floor(played));
+    played = last ? 0 : played - delta;
     const out = {};
     bins.forEach((v, i) => { const n = Math.floor(v); if (n > 0) { out[i] = n; bins.set(i, v - n); } });
     lastReported = position;
@@ -91,6 +98,14 @@ function initVideoTracking({ videoId, videoElId, seqId = null }) {
       console.warn('video-tracking: heartbeat failed', e);
     }
   }
+
+  video.addEventListener('vw-sequence', (e) => {
+    const next = e.detail?.seqId ?? null;
+    if (next === seqId) return;
+    sendHeartbeat(true);   // l'appel part avec l'ancienne lecture, avant le changement ci-dessous
+    seqId = next; viewId = null; starting = null; gen++;
+    if (!video.paused) startView();
+  });
 
   video.addEventListener('play', async () => {
     await startView();
