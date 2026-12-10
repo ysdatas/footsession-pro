@@ -5,19 +5,46 @@
    exercices et leur photo (rehab-view.js, lmfc_v85.sql). Du jour de la séance à J+2 : « Séance faite »
    avec la RPE (1 à 10, échelle de rpe.js) et un ressenti, ou « Pas faite » ;
    rehab_session_done décide. #s12 dans l'adresse : la séance 12 (calendrier).
+   Onglet Messages (?vue=messages, lien de la notification) : son fil avec le staff
+   (rehab-chat.js, lmfc_v87.sql), ouvert seulement quand l'onglet l'est.
    ============================================================ */
 
-const MR = { rows: [], open: new Set(), pick: new Map(), urls: new Map() };
+const MR = { rows: [], open: new Set(), pick: new Map(), urls: new Map(), player: null };
 const mrIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 (async () => {
   const player = await requirePlayer();
   if (!player) return;
+  MR.player = player;
   document.querySelector('main').addEventListener('click', mrClick);
+  document.querySelector('.rehab-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mr-view]');
+    if (b) mrView(b.dataset.mrView);
+  });
+  if (new URL(location.href).searchParams.get('vue') === 'messages') mrView('messages', false);
+  RC.onRead = () => { document.querySelector('[data-mr-view="messages"]').textContent = 'Messages'; };
+  sb.rpc('rehab_unread').then(({ data, error }) => {   // non-lus dans le titre de l'onglet
+    if (error) { if (error.code !== 'PGRST202') console.warn('Messages non lus indisponibles', error.message); return; }
+    if (data && !RC.pid) document.querySelector('[data-mr-view="messages"]').textContent = `Messages (${data})`;
+  });
   await mrLoad();
   const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
   target?.scrollIntoView({ block: 'start' });
 })();
+
+/* Séances ou Messages ; le fil n'est ouvert (et abonné) que sur son onglet. */
+function mrView(view, push = true) {
+  document.querySelectorAll('[data-mr-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mrView === view)));
+  document.getElementById('mrSessions').classList.toggle('hidden', view !== 'seances');
+  document.getElementById('mrMessages').classList.toggle('hidden', view !== 'messages');
+  if (push) {
+    const u = new URL(location.href);
+    if (view === 'messages') u.searchParams.set('vue', view); else u.searchParams.delete('vue');
+    history.replaceState(null, '', u);
+  }
+  if (view === 'messages') rehabChatOpen(document.getElementById('mrChat'), MR.player.id);
+  else rehabChatClose();
+}
 
 async function mrLoad() {
   const { data, error } = await sb.rpc('my_rehab_sessions');
@@ -29,7 +56,7 @@ async function mrLoad() {
   }
   MR.rows = data || [];
   MR.urls = await rehabMediaUrls(MR.rows.flatMap(r => r.blocks || []));   // photos : avant l'affichage, rien ne bouge
-  if (typeof rehabNavSet === 'function') rehabNavSet(MR.rows.length > 0);   // player-nav.js
+  if (typeof rehabNavSet === 'function' && MR.rows.length) rehabNavSet(true);   // player-nav.js ; sans séance, les messages peuvent le garder
   mrRender();
 }
 

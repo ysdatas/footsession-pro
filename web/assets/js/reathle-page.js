@@ -5,7 +5,8 @@
    Un statut, rien d'autre : blessé depuis le …, ou pas. Le nom ouvre la fiche.
    Recherche, équipe et statut sont retenus (mémoire de navigation, app.js).
    Onglet Séances (?vue=seances) : reathle-sessions.js (lmfc_v84.sql) ;
-   onglet Exercices (?vue=exercices) : reathle-exercises.js (lmfc_v85.sql).
+   onglet Exercices (?vue=exercices) : reathle-exercises.js (lmfc_v85.sql) ;
+   onglet Messages (?vue=messages&joueur=) : reathle-messages.js (lmfc_v87.sql).
    ============================================================ */
 
 let rehabPlayers = [], rehabBlesses = new Map(), rehabLevels = new Map(), rehabProfile = null;
@@ -32,29 +33,37 @@ let rehabPlayers = [], rehabBlesses = new Map(), rehabLevels = new Map(), rehabP
   });
   bindRehabSessions();   // reathle-sessions.js
   bindRehabExercises();  // reathle-exercises.js
+  bindRehabMessages();   // reathle-messages.js
   document.querySelector('.rehab-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-rehab-view]');
     if (b) rehabView(b.dataset.rehabView);
   });
   const vue = new URL(location.href).searchParams.get('vue');
-  rehabView(['seances', 'exercices'].includes(vue) ? vue : 'joueurs', false);
+  rehabView(['seances', 'exercices', 'messages'].includes(vue) ? vue : 'joueurs', false);
   await loadRehab();
+  if (vue !== 'messages') rmLoad();   // non-lus dans le titre de l'onglet (reathle-messages.js)
   onRestore(loadRehab);   // retour arrière : liste relue (app.js)
 })();
 
-/* Joueurs, Séances ou Exercices ; séances et exercices sont lus à la première ouverture de leur onglet. */
+/* Joueurs, Séances, Exercices ou Messages ; séances et exercices sont lus à la première ouverture de leur onglet,
+   les messages à chaque ouverture (abonnement coupé en quittant l'onglet). */
 function rehabView(view, push = true) {
+  const was = document.querySelector('[data-rehab-view][aria-pressed="true"]')?.dataset.rehabView;
   document.querySelectorAll('[data-rehab-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rehabView === view)));
   document.getElementById('rehabPlayers').classList.toggle('hidden', view !== 'joueurs');
   document.getElementById('rehabSessions').classList.toggle('hidden', view !== 'seances');
   document.getElementById('rehabExercises').classList.toggle('hidden', view !== 'exercices');
+  document.getElementById('rehabMessages').classList.toggle('hidden', view !== 'messages');
   if (push) {
     const u = new URL(location.href);
     if (view !== 'joueurs') u.searchParams.set('vue', view); else u.searchParams.delete('vue');
+    if (view !== 'messages') u.searchParams.delete('joueur');
     history.replaceState(null, '', u);
   }
   if (view === 'seances' && !RS.rows.length && !RS.models.length) loadRehabSessions();
   if (view === 'exercices' && !RX.loaded) loadRehabExercises();
+  if (view === 'messages' && (was !== 'messages' || !RM.loaded)) loadRehabMessages();
+  if (view !== 'messages' && was === 'messages') rehabMessagesLeave();
 }
 
 async function loadRehab() {
@@ -75,6 +84,7 @@ async function loadRehab() {
   if (blesseMissing) toast(UPDATE_NEEDED, 'error');
   renderRehab();
   if (RS.rows.length) renderRehabSessions();   // noms des joueurs arrivés après les séances
+  if (RM.loaded) rmNames();                    // et après les fils de messages
 }
 
 function shownRehab() {

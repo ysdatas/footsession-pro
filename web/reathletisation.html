@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="assets/css/layout.css">
   <link rel="stylesheet" href="assets/css/blesse.css">
   <link rel="stylesheet" href="assets/css/reathle.css">
+  <link rel="stylesheet" href="assets/css/rehab-chat.css">
   <script src="assets/js/theme.js"></script>
 </head>
 <body class="app">
@@ -39,6 +40,7 @@
       <button type="button" data-rehab-view="joueurs" aria-pressed="true">Joueurs</button>
       <button type="button" data-rehab-view="seances" aria-pressed="false">Séances</button>
       <button type="button" data-rehab-view="exercices" aria-pressed="false">Exercices</button>
+      <button type="button" data-rehab-view="messages" aria-pressed="false">Messages</button>
     </div>
 
     <section id="rehabPlayers" aria-label="Joueurs">
@@ -81,6 +83,19 @@
         <button class="btn btn-sm rs-del" type="button" id="rxTagDelete">Le retirer partout</button>
       </p>
       <div id="rxList"><div class="empty">Chargement…</div></div>
+    </section>
+
+    <section id="rehabMessages" class="hidden" aria-label="Messages">
+      <div class="rm-wrap">
+        <div class="rm-side">
+          <select id="rmNew" aria-label="Écrire à un joueur"><option value="">Écrire à…</option></select>
+          <ul class="rm-threads" id="rmThreads"><li class="rc-empty">Chargement…</li></ul>
+        </div>
+        <div>
+          <h2 class="rm-head" id="rmHead">Choisissez un fil</h2>
+          <div id="rmChat"><p class="text-muted">Un fil par joueur : lui, les réathlés, l’administrateur et ses coachs y écrivent.</p></div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -126,6 +141,8 @@
   <script src="assets/js/reathle-sessions.js"></script>
   <script src="assets/js/reathle-exercises.js"></script>
   <script src="assets/js/reathle-exercise-edit.js"></script>
+  <script src="assets/js/rehab-chat.js"></script>
+  <script src="assets/js/reathle-messages.js"></script>
   <script src="assets/js/reathle-page.js"></script>
 </body>
 </html>

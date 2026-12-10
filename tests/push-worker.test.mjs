@@ -67,6 +67,7 @@ let SUBS = [
 const received = [];
 const TAKE = {};   // réponses de calendar_notifs_take par jeton
 const SORE = {};   // réponses de soreness_notifs_take par jeton
+const CHAT = {};   // réponses de message_notifs_take par jeton
 const REMIND = {};   // rpe_remind_take : réponse ou refus de la base, puis ce que le Worker lui renvoie
 
 globalThis.fetch = async (url, init = {}) => {
@@ -98,6 +99,9 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (u.pathname === '/rest/v1/rpc/soreness_notifs_take') {   // lmfc_v35.sql : alerte du joueur appelant
     return Response.json(SORE[init.headers.authorization.replace('Bearer ', '')] || { messages: [] });
+  }
+  if (u.pathname === '/rest/v1/rpc/message_notifs_take') {   // lmfc_v87.sql : messages de réathlé de l'appelant
+    return Response.json(CHAT[init.headers.authorization.replace('Bearer ', '')] || { messages: [] });
   }
   if (u.pathname === '/rest/v1/rpc/remind_take') {   // lmfc_v59.sql : avis et vidéos, même circuit
     REMIND.fn = 'remind_take'; REMIND.args = JSON.parse(init.body);
@@ -187,6 +191,18 @@ r = await call('POST', '/api/push/soreness', { token: jwt(JOUEUR), body: { title
 assert.deepEqual(await r.json(), { devices: 2, sent: 2, more: false }, 'les appareils du staff renvoyés par la base');
 received.forEach(x => assert.deepEqual(x.msg, ALERT, 'texte de la base, jamais celui de la page'));
 assert.deepEqual(await (await call('POST', '/api/push/soreness', { token: jwt(COACH) })).json(), { devices: 0, sent: 0, more: false }, 'rien pour un autre compte');
+
+/* ---------- Message de réathlé reçu (lmfc_v87.sql) : la base choisit, jamais le texte ---------- */
+const NOTE = { title: 'Nouveau message de Rémi', body: 'Ouvre Ma réathlé pour le lire.', url: 'ma-reathle.html?vue=messages' };
+CHAT[jwt(COACH)] = { messages: [{ ...NOTE, subs: [{ id: 9, ...iphone }] }] };
+assert.equal((await call('POST', '/api/push/message')).status, 401, 'sans connexion');
+assert.equal((await call('GET', '/api/push/message', { token: jwt(COACH) })).status, 405);
+received.length = 0;
+r = await call('POST', '/api/push/message', { token: jwt(COACH), body: { title: 'texte de la page' } });
+assert.deepEqual(await r.json(), { devices: 1, sent: 1, more: false }, 'les appareils renvoyés par la base');
+assert.deepEqual(received[0].msg, NOTE, 'texte de la base, jamais celui de la page');
+assert.deepEqual(await (await call('POST', '/api/push/message', { token: jwt(JOUEUR) })).json(), { devices: 0, sent: 0, more: false });
+assert.equal((await call('POST', '/api/push/constructor', { token: jwt(COACH) })).status, 404, 'route inconnue');
 
 /* ---------- Relance RPE (lmfc_v50.sql) : la base décide, le Worker livre et rend compte ---------- */
 const RPE = { title: 'Note ton effort (RPE)', body: 'Entraînement du 10/11 : ton RPE n’est pas encore renseigné.', url: 'mon-espace.html?rpe=s42' };

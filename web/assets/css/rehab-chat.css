@@ -1,0 +1,43 @@
+/* Messagerie de réathlé (lmfc_v87.sql, rehab-chat.js, reathle-messages.js) :
+   page Réathlé (onglet Messages), Ma réathlé, fiche joueur (fenêtre).
+   Sobre : texte et liserés, aucune bulle colorée ; ses messages à droite,
+   liseré or. Hauteur réservée : rien ne bouge quand les messages arrivent. */
+
+.rc { display: grid; grid-template-rows: auto auto auto; gap: 8px; }
+.rc-list { list-style: none; margin: 0; padding: 8px 4px; height: min(60vh, 520px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.rc-empty { margin: auto; color: var(--text-secondary); text-align: center; padding: 0 16px; }
+.rc-msg { max-width: min(80%, 560px); padding: 6px 12px; border-left: 2px solid var(--border); }
+.rc-msg.is-me { align-self: flex-end; border-left: 0; border-right: 2px solid var(--gold); text-align: right; }
+.rc-meta { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: var(--fs-xs); color: var(--text-secondary); }
+.rc-msg.is-me .rc-meta { justify-content: flex-end; }
+.rc-who { color: var(--text-primary); font-weight: 500; }
+.rc-body { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
+.rc-msg.is-gone .rc-body { color: var(--text-secondary); font-style: italic; }
+.rc-retire { background: none; border: 0; padding: 0; color: var(--text-secondary); font: inherit; text-decoration: underline; cursor: pointer; }
+.rc-retire:hover, .rc-retire:focus-visible { color: var(--red-ui); }
+.rc-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.rc-form textarea { resize: vertical; min-height: 44px; max-height: 200px; }
+.rc-hint { margin: 0; font-size: var(--fs-xs); color: var(--text-secondary); }
+
+/* Onglet Messages de la page Réathlé : les fils à gauche, le fil ouvert à droite. */
+.rm-wrap { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 16px; align-items: start; }
+.rm-side { display: grid; gap: 10px; }
+.rm-threads { list-style: none; margin: 0; padding: 0; height: min(60vh, 560px); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.rm-thread { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; padding: 8px 12px; text-align: left;
+  background: none; border: 0; border-bottom: 1px solid var(--border); color: var(--text-secondary); font: inherit; cursor: pointer; }
+.rm-thread:hover, .rm-thread[aria-current="true"] { background: var(--bg-hover); box-shadow: inset 2px 0 0 var(--gold); }
+.rm-thread strong { color: var(--text-primary); font-weight: 400; }
+.rm-thread.is-unread strong { font-weight: 600; }
+.rm-thread time, .rm-thread .rm-n { font-size: var(--fs-xs); font-family: var(--font-num); }
+.rm-thread .rm-n { color: var(--text-primary); font-weight: 600; }
+.rm-thread span.rm-last { grid-column: 1 / -1; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-head { margin: 0 0 8px; font-size: var(--fs-lg); font-weight: 500; min-height: 1.5em; }
+@media (max-width: 760px) {
+  .rm-wrap { grid-template-columns: 1fr; }
+  .rm-threads { height: auto; max-height: 40vh; }
+}
+
+/* Fiche joueur : le fil dans une fenêtre */
+.rc-modal { width: min(680px, 96vw); }
+.rc-modal .rc-list { height: min(55vh, 480px); }

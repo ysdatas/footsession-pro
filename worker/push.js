@@ -5,6 +5,8 @@
      POST /api/push/calendar  → changements du calendrier faits par l'appelant
      POST /api/push/soreness  → alerte courbatures du joueur appelant (lmfc_v35.sql),
                                 vers le staff qui le suit
+     POST /api/push/message   → messages de réathlé de l'appelant (lmfc_v87.sql) :
+                                la base choisit les destinataires, sans le texte
      POST /api/push/rpe  { kind, id, players } → relance RPE (lmfc_v50.sql) : la
                                 base choisit les destinataires, le Worker livre
      POST /api/push/remind { kind, id, players } → relance d'avis (id : le match)
@@ -42,7 +44,7 @@ const concat = (...parts) => {
 export async function push(request, env, route) {
   if (route === 'key') return request.method === 'GET' ? Response.json({ key: publicKey(env) }) : fail(405, 'Méthode non autorisée.');
   if (route === 'send') return request.method === 'POST' ? send(request, env) : fail(405, 'Méthode non autorisée.');
-  if (route === 'calendar' || route === 'soreness') return request.method === 'POST' ? queued(request, env, route) : fail(405, 'Méthode non autorisée.');
+  if (Object.hasOwn(QUEUES, route)) return request.method === 'POST' ? queued(request, env, route) : fail(405, 'Méthode non autorisée.');
   if (route === 'rpe') return request.method === 'POST' ? remind(request, env, RPE_REMIND) : fail(405, 'Méthode non autorisée.');
   if (route === 'remind') return request.method === 'POST' ? remind(request, env, OTHER_REMIND) : fail(405, 'Méthode non autorisée.');
   return new Response('Not found', { status: 404 });
@@ -90,10 +92,11 @@ async function send(request, env) {
    chacun par appel (sous les 50 sous-requêtes) ; more : la page rappelle. */
 /* Messages préparés par la base pour CET appelant (rien ne vient de la page) :
    ses changements du calendrier (lmfc_v30.sql), ou l'alerte courbatures du
-   joueur, vers le staff qui le suit (lmfc_v35.sql). */
+   joueur, vers le staff qui le suit (lmfc_v35.sql), ses messages de réathlé (lmfc_v87.sql). */
 const QUEUES = {
   calendar: ['calendar_notifs_take', { p_max: 12 }, 'Notifications du calendrier indisponibles.'],
   soreness: ['soreness_notifs_take', {}, 'Alerte courbatures indisponible.'],
+  message: ['message_notifs_take', {}, 'Notification de message indisponible.'],
 };
 async function queued(request, env, route) {
   const token = tokenOf(request);
