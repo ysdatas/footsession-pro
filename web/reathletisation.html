@@ -38,6 +38,7 @@
     <div class="segmented rehab-tabs" role="group" aria-label="Vue">
       <button type="button" data-rehab-view="joueurs" aria-pressed="true">Joueurs</button>
       <button type="button" data-rehab-view="seances" aria-pressed="false">Séances</button>
+      <button type="button" data-rehab-view="exercices" aria-pressed="false">Exercices</button>
     </div>
 
     <section id="rehabPlayers" aria-label="Joueurs">
@@ -63,7 +64,55 @@
       <h2 class="rs-h">Modèles <span>le répertoire du club : une séance type, à réutiliser</span></h2>
       <div id="rsModels"><div class="empty">Chargement…</div></div>
     </section>
+
+    <section id="rehabExercises" class="hidden" aria-label="Banque d’exercices">
+      <div class="rs-bar">
+        <div class="rehab-filters rx-filters">
+          <input id="rxSearch" data-remember type="search" placeholder="Rechercher un exercice…" aria-label="Rechercher un exercice">
+          <select id="rxCat" data-remember aria-label="Filtrer par catégorie"><option value="">Toutes les catégories</option></select>
+          <select id="rxMat" data-remember aria-label="Filtrer par matériel"><option value="">Tout le matériel</option></select>
+          <select id="rxMus" data-remember aria-label="Filtrer par muscle"><option value="">Tous les muscles</option></select>
+          <select id="rxTag" data-remember aria-label="Filtrer par un de mes tags"><option value="">Tous mes tags</option></select>
+        </div>
+        <button class="btn btn-primary" type="button" id="rxNew">Nouvel exercice</button>
+      </div>
+      <p class="rx-tag-tools hidden" id="rxTagTools">
+        <button class="btn btn-sm" type="button" id="rxTagRename">Renommer ce tag</button>
+        <button class="btn btn-sm rs-del" type="button" id="rxTagDelete">Le retirer partout</button>
+      </p>
+      <div id="rxList"><div class="empty">Chargement…</div></div>
+    </section>
   </main>
+
+  <div class="modal-backdrop" id="rxModal">
+    <form class="modal rx-modal" id="rxForm" novalidate>
+      <h2 class="as-h3" id="rxTitle">Nouvel exercice</h2>
+      <p class="rs-status" id="rxOwner"></p>
+      <div class="field-grid">
+        <div class="field rs-wide"><label for="rxNom">Nom</label><input id="rxNom" maxlength="120" required placeholder="Squat bulgare"></div>
+        <div class="field span-6"><label for="rxCategorie">Catégorie</label><input id="rxCategorie" maxlength="60" list="rxCatList" placeholder="Renforcement, proprioception…"></div>
+        <div class="field span-6"><label for="rxMateriel">Matériel</label><input id="rxMateriel" maxlength="400" placeholder="Tapis, élastique"></div>
+        <div class="field rs-wide"><label for="rxMuscles">Muscles</label><input id="rxMuscles" maxlength="400" placeholder="Quadriceps, fessiers">
+          <p class="field-hint">Matériel et muscles : séparés par des virgules.</p></div>
+        <div class="field rs-wide"><label for="rxConsignes">Consignes</label><textarea id="rxConsignes" rows="3" maxlength="2000"></textarea></div>
+        <div class="field rs-wide rx-photo"><span class="rx-photo-label" id="rxPhotoLabel">Photo</span>
+          <span class="rx-preview" id="rxPreview"></span>
+          <div class="rx-photo-tools">
+            <label class="btn btn-sm" for="rxFile">Choisir une photo</label>
+            <input class="sr-only" id="rxFile" type="file" accept="image/jpeg,image/png,image/webp" aria-labelledby="rxPhotoLabel">
+            <button class="btn btn-sm hidden" type="button" id="rxNoPhoto">Retirer la photo</button>
+          </div></div>
+        <div class="field rs-wide"><label for="rxTags">Mes tags</label><input id="rxTags" maxlength="400" list="rxTagList" placeholder="Genou, semaine 1">
+          <p class="field-hint">Les vôtres seulement : personne d’autre ne les voit. Séparés par des virgules.</p></div>
+      </div>
+      <datalist id="rxCatList"></datalist><datalist id="rxTagList"></datalist>
+      <div class="modal-actions">
+        <button class="btn btn-danger hidden" type="button" id="rxDelete">Supprimer</button>
+        <button class="btn" type="button" data-close="rxModal">Annuler</button>
+        <button class="btn btn-primary" type="submit" id="rxSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
   <script src="assets/js/supabase-client.js"></script>
@@ -75,6 +124,8 @@
   <script src="assets/js/rehab-view.js"></script>
   <script src="assets/js/reathle-common.js"></script>
   <script src="assets/js/reathle-sessions.js"></script>
+  <script src="assets/js/reathle-exercises.js"></script>
+  <script src="assets/js/reathle-exercise-edit.js"></script>
   <script src="assets/js/reathle-page.js"></script>
 </body>
 </html>

@@ -3,10 +3,11 @@
    Les exercices d'une séance de réathlé (rehab_blocks, lmfc_v84.sql) :
    titre, séries, répétitions, durée, repos, charge, consignes ; monter,
    descendre, retirer, ajouter. L'état vit dans RB.blocks, recopié à chaque
-   saisie ; la page l'envoie à rehab_session_save.
+   saisie ; la page l'envoie à rehab_session_save. Un exercice pris dans la
+   banque (reathle-bank-pick.js, lmfc_v85.sql) garde exercise_id et sa photo.
    ============================================================ */
 
-const RB = { blocks: [], readOnly: false };
+const RB = { blocks: [], readOnly: false, urls: new Map() };
 const RB_FIELDS = [
   ['titre', 'Exercice', 'text', 'rs-wide', { maxlength: 120, placeholder: 'Squat bulgare' }],
   ['series', 'Séries', 'number', 'span-2', { min: 1, max: 50, inputmode: 'numeric' }],
@@ -19,9 +20,16 @@ const rbVal = (v) => (v === null || v === undefined ? '' : String(v));
 
 function rbSet(blocks, readOnly = false) {
   RB.blocks = (blocks || []).map(b => ({ titre: b.titre || '', consignes: b.consignes || '', series: b.series ?? null, repetitions: b.repetitions || '',
-    duree_sec: b.duree_sec ?? null, repos_sec: b.repos_sec ?? null, charge: b.charge || '' }));
+    duree_sec: b.duree_sec ?? null, repos_sec: b.repos_sec ?? null, charge: b.charge || '', exercise_id: b.exercise_id ?? null, image_path: b.image_path || null }));
   RB.readOnly = readOnly;
-  document.getElementById('rbAdd').classList.toggle('hidden', readOnly);
+  document.getElementById('rbAddBar').classList.toggle('hidden', readOnly);
+  rbRender();
+  rbLoadUrls();
+}
+/* Liens des photos (place réservée en attendant), puis les blocs à nouveau. */
+async function rbLoadUrls() {
+  if (!RB.blocks.some(b => b.image_path && !RB.urls.has(b.image_path))) return;
+  (await rehabMediaUrls(RB.blocks)).forEach((v, k) => RB.urls.set(k, v));
   rbRender();
 }
 
@@ -33,7 +41,9 @@ function rbRender(focus = null) {
   document.getElementById('rbN').textContent = n ? `${n}` : '';
   box.innerHTML = !n ? `<p class="text-muted">${RB.readOnly ? 'Aucun exercice.' : 'Aucun exercice pour l’instant.'}</p>` : RB.blocks.map((b, i) => {
     const id = (k) => `rb-${i}-${k}`;
-    return `<fieldset class="rb-block" data-rb="${i}"><legend>Exercice ${i + 1}</legend>
+    return `<fieldset class="rb-block" data-rb="${i}"><legend>Exercice ${i + 1}${b.exercise_id ? ' | de la banque' : ''}</legend>
+      ${b.image_path ? `<div class="rb-photo">${rehabImg(b.image_path, RB.urls.get(b.image_path))}${RB.readOnly ? ''
+        : `<button class="btn btn-sm" type="button" data-rb-nophoto aria-label="Retirer la photo de l’exercice ${i + 1}">Retirer la photo</button>`}</div>` : ''}
       <div class="field-grid">
         ${RB_FIELDS.map(([k, label, type, span, attrs]) => `<div class="field ${span}"><label for="${id(k)}">${label}</label>
           <input id="${id(k)}" data-rb-k="${k}" type="${type}" value="${escapeHtml(rbVal(b[k]))}"${dis}
@@ -64,13 +74,16 @@ function bindBlocks() {
       const j = i + Number(mv.dataset.rbMove);
       [RB.blocks[i], RB.blocks[j]] = [RB.blocks[j], RB.blocks[i]];
       rbRender(`rb-${j}-titre`);
+    } else if (e.target.closest('[data-rb-nophoto]')) {
+      RB.blocks[i].image_path = null;
+      rbRender(`rb-${i}-titre`);
     } else if (e.target.closest('[data-rb-del]')) {
       RB.blocks.splice(i, 1);
       rbRender(RB.blocks.length ? `rb-${Math.min(i, RB.blocks.length - 1)}-titre` : 'rbAdd');
     }
   });
   document.getElementById('rbAdd').addEventListener('click', () => {
-    RB.blocks.push({ titre: '', consignes: '', series: null, repetitions: '', duree_sec: null, repos_sec: null, charge: '' });
+    RB.blocks.push({ titre: '', consignes: '', series: null, repetitions: '', duree_sec: null, repos_sec: null, charge: '', exercise_id: null, image_path: null });
     rbRender(`rb-${RB.blocks.length - 1}-titre`);
   });
 }

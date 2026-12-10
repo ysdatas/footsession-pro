@@ -408,6 +408,13 @@ staff les partage. Ce n'est plus « un coach ne voit que ses données ».
                                            rehab_session_save() ; my_rehab_sessions() (témoin) ; notification
                                            « séance prévue » par la file du calendrier (kind 'reathle') ;
                                            corbeille ; après lmfc_v82.sql ; retour arrière : lmfc_v84_retour.sql
+103. supabase/lmfc_v85.sql                 banque d'exercices de réathlé : rehab_exercises (exercices du club,
+                                           sans import : nom, catégorie, matériel, muscles, consignes, photo),
+                                           rehab_exercise_tags (tags de chacun, invisibles des autres),
+                                           rehab_tag_rename() (témoin) ; photos dans le stockage privé
+                                           « rehab-media » ; rehab_blocks.exercise_id et image_path (l'exercice
+                                           recopié dans la séance) ; corbeille ; après lmfc_v84.sql ; retour
+                                           arrière : lmfc_v85_retour.sql (les photos restent stockées)
 107. supabase/lmfc_v89.sql                 vidéo d'un match visible du joueur seulement si le match lui est ouvert
                                            (Accès des joueurs : player_videos_match_open, video_sequences_match_open) ;
                                            match_videos_hidden() ; temps réellement regardé par tranches de 5 s
@@ -510,7 +517,7 @@ de visionnage n'enregistre rien.**
 | `prepa` | Préparateur physique : données physiques, tests, import Excel, photos des joueurs, objectifs et préventions. Ni vidéos, ni séances, ni tableau tactique. Bibliothèque vidéo : consulte ce qu'on lui ouvre (`lmfc_v24.sql`) |
 | `analyste` | Analyste vidéo : mêmes pages de travail que le coach, avec écriture **uniquement dans ses équipes attribuées** : joueurs, performance, séances, matchs, calendrier, RPE, schémas, vidéos et séquences (`lmfc_v41.sql`, `lmfc_v42.sql`). Pro est affectée par défaut si l'équipe existe ; l'admin peut ajouter N2. Pas de réglages du club, gestion des rôles ni gestion de la bibliothèque vidéo globale |
 | `lecteur` | Consultation seule (un scout) : **les joueurs des équipes cochées dans Mon club**, ou tous ceux rattachés à une équipe s'il n'en a aucune (`lmfc_v39.sql`) (fiche, parcours, objectifs, préventions, programme, tests physiques et radar, vidéos, séquences, statistiques de visionnage). Ni mesures physiques (taille, poids, masse grasse : données de santé, `lmfc_v23.sql`), ni séances, ni matchs, ni tableau tactique. Aucune écriture, refusée par la base sur chaque table (`lmfc_v22.sql`) ; l'admin peut lui masquer un joueur (exception « aucun ») |
-| `reathle` | Préparateur réathlétisation (`lmfc_v80.sql`) : **tous les joueurs du club en lecture** (sauf extérieurs et exceptions « aucun » ; jamais « modification », même par exception), sans équipe à cocher. Arrive sur la page *Réathlé* : pose ou lève le statut « Blessé » (`lmfc_v81.sql`, comme l'admin pour tout le club ; coach, prépa et analyste sur leurs équipes) ; onglet *Séances* : ses séances de réathlé et les modèles du club (`lmfc_v84.sql`, éditeur `reathle-seance.html`), qu'il crée, attribue et modifie (l'admin : toutes ; il lit celles des autres). Ni séances d'équipe, ni matchs, ni performance, ni vidéos, aucune autre écriture |
+| `reathle` | Préparateur réathlétisation (`lmfc_v80.sql`) : **tous les joueurs du club en lecture** (sauf extérieurs et exceptions « aucun » ; jamais « modification », même par exception), sans équipe à cocher. Arrive sur la page *Réathlé* : pose ou lève le statut « Blessé » (`lmfc_v81.sql`, comme l'admin pour tout le club ; coach, prépa et analyste sur leurs équipes) ; onglet *Séances* : ses séances de réathlé et les modèles du club (`lmfc_v84.sql`, éditeur `reathle-seance.html`), qu'il crée, attribue et modifie (l'admin : toutes ; il lit celles des autres) ; onglet *Exercices* : la banque d'exercices du club (`lmfc_v85.sql`, photo, tags personnels que lui seul voit), où l'éditeur puise par « Depuis la banque ». Ni séances d'équipe, ni matchs, ni performance, ni vidéos, aucune autre écriture |
 | `joueur` | **Uniquement ses données**, en lecture : poids, masse grasse, chronos, radar /10, objectifs, préventions, programme terrain, ses vidéos, son calendrier (séances, matchs et événements de ses équipes, sans les notes du staff). Il découpe, sélectionne et annote ses séquences et les envoie au staff ; il note son RPE après chaque séance (`lmfc_v29.sql`) et donne son avis après chaque match (`lmfc_v36.sql`). Jamais l'asymétrie, les plis cutanés, le ratio Shirado/Sorensen, les statistiques de visionnage ni le RPE des autres |
 
 `platform_v2.sql` avait fondu `analyste`, `prepa` et `viewer` dans `coach` ; `lmfc_v4.sql` rétablit `prepa`, puis `lmfc_v41.sql` rétablit Analyste vidéo avec des droits limités par équipe, complétés par `lmfc_v42.sql`.
@@ -1123,7 +1130,7 @@ prénom/nom, et les valeurs numériques ne peuvent pas être prises pour un nom.
   images, puis programme terrain, en lecture seule.
   **Ma réathlé** (`ma-reathle.html`, `ma-reathle-page.js`, `lmfc_v84.sql`) : ses séances de
   réathlé, à venir et passées, avec leurs exercices (consignes, séries × répétitions, durée,
-  repos, charge) ; du jour de la séance à J+2 : « Séance faite » avec sa RPE (1 à 10) et un
+  repos, charge, photo de la banque : `lmfc_v85.sql`) ; du jour de la séance à J+2 : « Séance faite » avec sa RPE (1 à 10) et un
   ressenti (`rehab_session_done`). Dans le menu seulement s'il a des séances de réathlé (mémoire
   de l'appareil, relue une fois par onglet : `player-nav.js`) ; elles sont aussi dans son
   calendrier (gris, « Réathlé »), qui ouvre la séance ici. Le staff les voit dans le Suivi RPE

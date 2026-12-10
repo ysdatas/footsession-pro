@@ -21,6 +21,7 @@ const TRASH_TYPES = {
   teams:                    { label: 'Équipe',              name: (d) => d.nom || 'Équipe' },
   matches:                  { label: 'Match',               name: (d) => `${d.adversaire || 'Match'}${d.date_match ? ` – ${fmtDate(d.date_match)}` : ''}` },
   rehab_sessions:           { label: 'Séance de réathlé',   name: (d) => `${d.titre || 'Séance'}${d.date_seance ? ` – ${fmtDate(d.date_seance)}` : ' (modèle)'}` },
+  rehab_exercises:          { label: 'Exercice de réathlé',  name: (d) => d.nom || 'Exercice' },
 };
 const NOTE_KIND_LABELS = { objective: 'Objectif', prevention: 'Prévention', strength: 'Point fort', improvement: 'Axe d’amélioration' };
 const typeLabel = (row) => (row.tbl === 'player_performance_notes' ? NOTE_KIND_LABELS[row.data.kind] || 'Objectif'
@@ -34,7 +35,7 @@ const CHILD_WORDS = {
   player_physical_measurements: ['mesure', 'mesures'], player_physical_tests: ['session de tests', 'sessions de tests'],
   program_exercises: ['exercice du programme', 'exercices du programme'], player_career: ['club du parcours', 'clubs du parcours'],
   player_programs: ['ancienne prévention', 'anciennes préventions'], club_access: ['accès en attente', 'accès en attente'],
-  exercise_template_tags: ['tag', 'tags'], rehab_blocks: ['exercice', 'exercices'], rehab_session_players: ['joueur', 'joueurs'],
+  exercise_template_tags: ['tag', 'tags'], rehab_blocks: ['exercice', 'exercices'], rehab_session_players: ['joueur', 'joueurs'], rehab_exercise_tags: ['tag', 'tags'],
 };
 
 const trash = { roots: [], kids: new Map(), players: new Map(), people: new Map(), picked: new Set() };

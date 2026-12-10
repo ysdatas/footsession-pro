@@ -62,7 +62,9 @@
       <section class="card rs-card">
         <h2 class="rs-h">Exercices <span id="rbN"></span></h2>
         <div id="rbList"></div>
-        <button class="btn" type="button" id="rbAdd">Ajouter un exercice</button>
+        <p class="rb-add" id="rbAddBar">
+          <button class="btn" type="button" id="rbAdd">Ajouter un exercice</button>
+          <button class="btn" type="button" id="rbBankOpen">Depuis la banque</button></p>
       </section>
 
       <div class="rs-actions-bar" id="rsActions">
@@ -75,6 +77,19 @@
     </form>
   </main>
 
+  <div class="modal-backdrop" id="rbBank">
+    <div class="modal rx-modal" role="dialog" aria-labelledby="rbBankTitle">
+      <h2 class="as-h3" id="rbBankTitle">Ajouter depuis la banque</h2>
+      <p class="rs-status">L’exercice est recopié dans la séance : le modifier ensuite dans la banque ne change pas la séance.</p>
+      <div class="rehab-filters">
+        <input id="rbBankSearch" type="search" placeholder="Rechercher un exercice…" aria-label="Rechercher un exercice de la banque">
+        <select id="rbBankTag" aria-label="Filtrer par un de mes tags"><option value="">Tous mes tags</option></select>
+      </div>
+      <div id="rbBankList" class="rb-bank-list"></div>
+      <div class="modal-actions"><button class="btn" type="button" data-close="rbBank">Fermer</button></div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
   <script src="assets/js/supabase-client.js"></script>
   <script src="assets/js/auth.js"></script>
@@ -85,6 +100,7 @@
   <script src="assets/js/rehab-view.js"></script>
   <script src="assets/js/reathle-common.js"></script>
   <script src="assets/js/reathle-blocks.js"></script>
+  <script src="assets/js/reathle-bank-pick.js"></script>
   <script src="assets/js/reathle-seance-page.js"></script>
 </body>
 </html>

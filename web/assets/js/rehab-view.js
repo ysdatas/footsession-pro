@@ -3,8 +3,17 @@
    l'affichage commun au staff (Réathlé, éditeur) et au joueur (Ma réathlé).
      - rhDay('2026-12-11') → « jeu. 11/12 » ; rhHour('10:00:00') → « 10:00 » ;
      - rehabDosage(bloc) → « 3 × 10 | 30 s | repos 60 s | 20 kg » ;
-     - rehabBlocksHtml(blocs) : la liste numérotée des exercices, échappée.
+     - rehabBlocksHtml(blocs, liens) : la liste numérotée des exercices, échappée,
+       avec la photo de l'exercice (lmfc_v85.sql) : place réservée, rien ne bouge ;
+     - rehabMediaUrls(blocs ou exercices) → Map(chemin → lien signé), stockage
+       privé « rehab-media » (signedUrls, app.js).
    ============================================================ */
+const REHAB_MEDIA = 'rehab-media';
+const rehabMediaUrls = (rows) => signedUrls(REHAB_MEDIA, (rows || []).map(r => r.image_path).filter(Boolean));
+/* Photo d'un exercice ; sans lien (pas encore lu, ou perdu) : la même place, vide. */
+const rehabImg = (path, url, cls = 'rh-img') => (!path ? '' : url
+  ? `<img class="${cls}" src="${escapeHtml(url)}" alt="" width="240" height="180" loading="lazy" decoding="async">`
+  : `<span class="${cls} is-empty" aria-hidden="true"></span>`);
 
 const rhDay = (iso) => (iso ? new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' })
   .format(new Date(`${iso}T12:00`)) : '');
@@ -22,11 +31,11 @@ function rehabDosage(b) {
   ].filter(Boolean).join(' | ');
 }
 
-function rehabBlocksHtml(blocks) {
+function rehabBlocksHtml(blocks, urls = new Map()) {
   if (!blocks?.length) return '<p class="text-muted">Aucun exercice.</p>';
   return `<ol class="rh-blocks">${blocks.map(b => {
     const dose = rehabDosage(b);
-    return `<li><strong>${escapeHtml(b.titre)}</strong>${dose ? `<span class="rh-dose">${escapeHtml(dose)}</span>` : ''}
-      ${b.consignes ? `<p>${escapeHtml(b.consignes)}</p>` : ''}</li>`;
+    return `<li><div class="rh-row${b.image_path ? ' has-img' : ''}"><div><strong>${escapeHtml(b.titre)}</strong>${dose ? `<span class="rh-dose">${escapeHtml(dose)}</span>` : ''}
+      ${b.consignes ? `<p>${escapeHtml(b.consignes)}</p>` : ''}</div>${rehabImg(b.image_path, urls.get(b.image_path))}</div></li>`;
   }).join('')}</ol>`;
 }

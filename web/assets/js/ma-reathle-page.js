@@ -2,12 +2,12 @@
    LMFC Performance — ma-reathle-page.js (ma-reathle), espace joueur
    Ses séances de réathlé (my_rehab_sessions, lmfc_v84.sql) : à venir, puis
    passées (la plus récente en haut). Chaque séance : quand, où, objectif,
-   exercices (rehab-view.js). Du jour de la séance à J+2 : « Séance faite »
+   exercices et leur photo (rehab-view.js, lmfc_v85.sql). Du jour de la séance à J+2 : « Séance faite »
    avec la RPE (1 à 10, échelle de rpe.js) et un ressenti, ou « Pas faite » ;
    rehab_session_done décide. #s12 dans l'adresse : la séance 12 (calendrier).
    ============================================================ */
 
-const MR = { rows: [], open: new Set(), pick: new Map() };
+const MR = { rows: [], open: new Set(), pick: new Map(), urls: new Map() };
 const mrIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 (async () => {
@@ -28,6 +28,7 @@ async function mrLoad() {
     return;
   }
   MR.rows = data || [];
+  MR.urls = await rehabMediaUrls(MR.rows.flatMap(r => r.blocks || []));   // photos : avant l'affichage, rien ne bouge
   if (typeof rehabNavSet === 'function') rehabNavSet(MR.rows.length > 0);   // player-nav.js
   mrRender();
 }
@@ -46,7 +47,7 @@ function mrCard(r) {
     <div class="mr-head"><h3>${escapeHtml(r.titre)}</h3>
       <span class="mr-when">${escapeHtml(`${today ? 'Aujourd’hui' : rhDay(r.date_seance)}${r.heure ? ` à ${rhHour(r.heure)}` : ''}`)}${where ? ` | ${escapeHtml(where)}` : ''}</span></div>
     ${r.objectif ? `<p class="mr-goal">${escapeHtml(r.objectif)}</p>` : ''}
-    ${rehabBlocksHtml(r.blocks)}
+    ${rehabBlocksHtml(r.blocks, MR.urls)}
     ${mrDoneHtml(r)}
   </article>`;
 }

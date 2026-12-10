@@ -4,7 +4,8 @@
    tous les joueurs du club, par équipe, avec la case « Blessé » (lmfc_v81.sql).
    Un statut, rien d'autre : blessé depuis le …, ou pas. Le nom ouvre la fiche.
    Recherche, équipe et statut sont retenus (mémoire de navigation, app.js).
-   Onglet Séances (?vue=seances) : reathle-sessions.js (lmfc_v84.sql).
+   Onglet Séances (?vue=seances) : reathle-sessions.js (lmfc_v84.sql) ;
+   onglet Exercices (?vue=exercices) : reathle-exercises.js (lmfc_v85.sql).
    ============================================================ */
 
 let rehabPlayers = [], rehabBlesses = new Map(), rehabLevels = new Map(), rehabProfile = null;
@@ -30,26 +31,30 @@ let rehabPlayers = [], rehabBlesses = new Map(), rehabLevels = new Map(), rehabP
     document.querySelector(`[data-blesse="${id}"]`)?.focus();
   });
   bindRehabSessions();   // reathle-sessions.js
+  bindRehabExercises();  // reathle-exercises.js
   document.querySelector('.rehab-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-rehab-view]');
     if (b) rehabView(b.dataset.rehabView);
   });
-  rehabView(new URL(location.href).searchParams.get('vue') === 'seances' ? 'seances' : 'joueurs', false);
+  const vue = new URL(location.href).searchParams.get('vue');
+  rehabView(['seances', 'exercices'].includes(vue) ? vue : 'joueurs', false);
   await loadRehab();
   onRestore(loadRehab);   // retour arrière : liste relue (app.js)
 })();
 
-/* Joueurs ou Séances ; les séances sont lues à la première ouverture de l'onglet. */
+/* Joueurs, Séances ou Exercices ; séances et exercices sont lus à la première ouverture de leur onglet. */
 function rehabView(view, push = true) {
   document.querySelectorAll('[data-rehab-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rehabView === view)));
   document.getElementById('rehabPlayers').classList.toggle('hidden', view !== 'joueurs');
   document.getElementById('rehabSessions').classList.toggle('hidden', view !== 'seances');
+  document.getElementById('rehabExercises').classList.toggle('hidden', view !== 'exercices');
   if (push) {
     const u = new URL(location.href);
-    if (view === 'seances') u.searchParams.set('vue', 'seances'); else u.searchParams.delete('vue');
+    if (view !== 'joueurs') u.searchParams.set('vue', view); else u.searchParams.delete('vue');
     history.replaceState(null, '', u);
   }
   if (view === 'seances' && !RS.rows.length && !RS.models.length) loadRehabSessions();
+  if (view === 'exercices' && !RX.loaded) loadRehabExercises();
 }
 
 async function loadRehab() {
