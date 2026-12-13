@@ -32,7 +32,9 @@
    ouvre sa propre lecture (événement « vw-sequence », lu par
    video-tracking.js) : le compteur « séquences regardées » avance.
    Joueur : celles que le staff a créées (import XML ou à la main),
-   pas les siennes.
+   pas les siennes. « Télécharger » à côté en fait un seul fichier
+   vidéo (les séquences cochées, dans l'ordre, avec leur habillage,
+   video-compile.js), pour le joueur comme pour le staff.
 
    readOnly (lecteur, consultation seule) : on regarde, image par image,
    au ralenti, en plein écran, habillage, analyse et retour du staff
@@ -281,10 +283,13 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   const chainBtn = () => {
     const all = chainList().length;
     if (all < 2) return '';
-    if (w.chain) return `<button class="btn vw-cta" type="button" data-act="chain-stop">${vwIc('stop')}<span>Arrêter l’enchaînement</span></button>`;
     const list = chainPicked(), n = list.length, total = list.reduce((a, x) => a + seqLen(x), 0);
-    return `<button class="btn btn-primary vw-cta" type="button" data-act="chain"${n ? '' : ' disabled'}>${vwIc('play')}<span>${n === all
-      ? `Tout enchaîner (${n})` : `Enchaîner la sélection (${n} / ${all})`}${n ? ` | ${fmtDur(total)}` : ''}</span></button>`;
+    // Un seul fichier des séquences cochées (pas en consultation seule, comme le téléchargement d'une séquence).
+    const dl = readOnly ? '' : `<button class="btn" type="button" data-act="chain-dl"${n ? '' : ' disabled'}
+      aria-label="${escapeHtml(`Télécharger l’enchaînement : ${n} séquence${n > 1 ? 's' : ''} en une vidéo`)}" title="Télécharger l’enchaînement en une vidéo">${vwIc('download')}<span>Télécharger</span></button>`;
+    if (w.chain) return `<button class="btn btn-primary" type="button" data-act="chain-stop">${vwIc('stop')}<span>Arrêter l’enchaînement</span></button>${dl}`;
+    return `<button class="btn btn-primary" type="button" data-act="chain"${n ? '' : ' disabled'}>${vwIc('play')}<span>${n === all
+      ? `Tout enchaîner (${n})` : `Enchaîner la sélection (${n} / ${all})`}${n ? ` | ${fmtDur(total)}` : ''}</span></button>${dl}`;
   };
   /* pick : la case « à enchaîner » (séquences que l'enchaînement peut lire). */
   const clipCard = (s, pick = false) => {
@@ -824,17 +829,17 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     Object.assign(s, row); refreshMeta(); onChange?.();
   }
 
-  /* ---------- Télécharger une séquence ----------
-     Un fichier MP4 de la portion, avec son habillage (renderCompilation, video-compile.js) :
-     rapide quand le navigateur sait réencoder, sinon rejouée en direct (onglet ouvert). */
-  async function downloadSeq(s, btn = null) {
-    if (!s) return;
+  /* ---------- Télécharger une séquence, ou l'enchaînement ----------
+     Un fichier MP4 des portions, dans l'ordre, avec leur habillage (renderCompilation, video-compile.js) :
+     rapide quand le navigateur sait réencoder, sinon rejouées en direct (onglet ouvert). */
+  const downloadSeq = (s, btn = null) => s && downloadClips([s], s.label || 'Séquence', 'Séquence téléchargée.', btn);
+  async function downloadClips(list, name, okMsg, btn = null) {
+    if (!list.length) return;
     if (typeof renderCompilation !== 'function') return toast('Téléchargement indisponible sur cette page.', 'error');
     if (w.dl) return toast('Un téléchargement est déjà en cours.');
     w.dl = true;
     if (btn) btn.disabled = true;
     let cancelled = false;
-    const name = s.label || 'Séquence';
     const status = el('p', { class: 'dlg-body', role: 'status', 'aria-live': 'polite' }, 'Préparation…');
     const bar = el('progress', { max: '100', value: '0', 'aria-label': 'Progression' });
     const stop = el('button', { type: 'button', class: 'btn' }, 'Annuler');
@@ -845,14 +850,14 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     stop.addEventListener('click', () => { cancelled = true; });
     document.body.append(box);
     try {
-      const blob = await renderCompilation([{ seq: s, src }], { titles: false, ink: true, canvas,
+      const blob = await renderCompilation(list.map(seq => ({ seq, src })), { titles: false, ink: true, canvas,
         onProgress: (p) => { bar.value = Math.round(p * 100); status.textContent = `Préparation… ${Math.round(p * 100)} %`; },
         onStatus: (t) => { status.textContent = t; }, isCancelled: () => cancelled });
       if (cancelled) return;
       const a = el('a', { href: URL.createObjectURL(blob), download: `${name.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80)}.${/webm/.test(blob.type) ? 'webm' : 'mp4'}` });
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      toast('Séquence téléchargée.', 'success');
+      toast(okMsg, 'success');
     } catch (e) {
       if (!cancelled) { console.error('Séquence non téléchargée', e); toast(e.message, 'error'); }
     } finally {
@@ -944,6 +949,12 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     if (act === 'toggle') return togglePlay();
     if (act === 'chain') return chainStart();
     if (act === 'chain-stop') { vid.pause(); return chainStop(); }
+    if (act === 'chain-dl') {
+      const list = w.chain ? w.chain.list : chainPicked();
+      endHold(); vid.pause();
+      return downloadClips(list, `${video.titre || 'Vidéo'} – enchaînement`,
+        `Enchaînement téléchargé (${list.length} séquence${list.length > 1 ? 's' : ''}).`, e.target.closest('[data-act]'));
+    }
     if (act === 'pick-all') {
       const on = chainList().some(x => w.skip.has(x.id));
       chainList().forEach(x => setPick(x.id, on));
