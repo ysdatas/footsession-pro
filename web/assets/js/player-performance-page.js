@@ -933,7 +933,6 @@ async function loadPage() {
   attach.onclick = async () => { const to = await attachExterieur(player); if (to) location.href = `player-performance?id=${to}`; };
   if (ctxProfile.role === 'joueur') { setPlayerShellUser(player); applyPlayerVisibility(); }
   else setupVisibilityToggles();
-  mountBlesse(document.getElementById('playerBlesse'), player, level, ctxProfile.role);   // player-blesse.js (lmfc_v81.sql)
   mountBlessures(document.getElementById('blessuresCard'), player, level, ctxProfile.role);   // suivi blessure (player-blessures.js, lmfc_v90.sql)
   mountRehabChat(player, level, ctxProfile.role);   // bouton « Messages » (rehab-chat.js, lmfc_v87.sql)
   renderRpeTrend(player.id);   // RPE après les séances (rpe.js) : le joueur et le staff qui le suit

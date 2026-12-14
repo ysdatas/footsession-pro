@@ -99,7 +99,8 @@ const mcRowValue = (r) => (mcUsed() ? { poste: editing.systeme && r.statut === '
 
 function mcToken(r, attrs) {
   const p = playerOf(r.player_id), seq = mcSeqText(r.player_id), name = playerName(p);
-  return `<span class="mc-kit">${p?.numero != null ? escapeHtml(String(p.numero)) : ''}</span>
+  const num = p?.numero != null ? escapeHtml(String(p.numero)) : '';
+  return `<span class="mc-kit${p?.photo_url ? ' has-photo' : ''}">${p?.photo_url ? `${mpPhoto(p)}${num ? `<b>${num}</b>` : ''}` : num}</span>
     <span class="mc-name" title="${escapeHtml(name)}">${escapeHtml(mcShort(p))}</span><span class="mc-seq"${attrs}>${seq}</span>`;
 }
 function mcSlotHtml(def, i, can) {

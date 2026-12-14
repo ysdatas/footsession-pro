@@ -116,9 +116,10 @@ function initTabs() {
 
 /* ---------- Chargement ---------- */
 async function loadPlayers() {
-  const { data, error } = await sb.from('players').select('id, nom, prenom, numero, poste, team_id, other_team_ids, date_naissance, exterieur, origine').order('nom');
+  const { data, error } = await sb.from('players').select('id, nom, prenom, numero, poste, team_id, other_team_ids, date_naissance, exterieur, origine, photo_path').order('nom');
   if (error) { console.error('Effectif indisponible', error); toast(error.message, 'error'); return; }
-  clubPlayers = data || [];
+  const photos = await signedUrls('player-photos', (data || []).map(p => p.photo_path));   // liens gardés en mémoire (app.js)
+  clubPlayers = (data || []).map(p => ({ ...p, photo_url: photos.get(p.photo_path) || null }));
 }
 
 async function loadMatches() {
@@ -374,6 +375,10 @@ function renderFeedback(res) {
     </article>`).join('');
 }
 
+/* Photo du joueur (players.photo_path), sinon ses initiales : liste du match et terrain (match-compo.js). */
+const mpPhoto = (p) => (p?.photo_url ? `<img class="mp-photo" src="${escapeHtml(p.photo_url)}" alt="" loading="lazy" draggable="false">`
+  : `<span class="mp-photo" aria-hidden="true">${escapeHtml(`${p?.prenom?.[0] || ''}${p?.nom?.[0] || ''}`.toUpperCase())}</span>`);
+
 /* Joueurs du match : titulaires, remplaçants, non entrés, puis sans statut. */
 function renderRows() {
   const dis = editing.editable ? '' : 'disabled';
@@ -389,7 +394,7 @@ function renderRows() {
   document.getElementById('mpList').innerHTML = rows.length ? head + rows.map(r => {
     const name = playerName(playerOf(r.player_id));
     return `<div class="mp-row" data-player="${r.player_id}">
-      <span class="mp-name">${playerLink(r.player_id, name, ` title="${escapeHtml(name)} – fiche du joueur"`, matchBack())}${playerOf(r.player_id)?.exterieur
+      <span class="mp-name">${mpPhoto(playerOf(r.player_id))}${playerLink(r.player_id, name, ` title="${escapeHtml(name)} – fiche du joueur"`, matchBack())}${playerOf(r.player_id)?.exterieur
         ? `<span class="mp-src" title="${escapeHtml(extTeamLabel(playerOf(r.player_id)))}">Extérieur</span>` : ''}${mpSrcHtml(r)}</span>
       <select data-k="statut" aria-label="Statut de ${escapeHtml(name)}" ${dis}><option value="">—</option>${STATUTS_MATCH.map(([k, l]) => `<option value="${k}"${r.statut === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
       ${num(r, 'minutes', 130, 'min')}${num(r, 'buts', 20, 'buts')}${num(r, 'passes', 20, 'passes')}${num(r, 'cartons_jaunes', 2, 'jaune')}

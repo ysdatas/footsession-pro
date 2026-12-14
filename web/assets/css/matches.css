@@ -81,6 +81,8 @@
 .mp-row .mp-num > span, .mp-row .mp-red > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Nom sur une ligne : il se coupe (titre = nom complet), le badge jamais. */
 .mp-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; white-space: nowrap; }
+.mp-photo { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  object-fit: cover; background: var(--bg-hover); font-size: 10.5px; font-weight: 600; color: var(--text-secondary); }
 .mp-name > .player-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mp-src { flex: none; padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; font-size: 11px; font-weight: 500; line-height: 1.4;
   color: var(--text-secondary); white-space: nowrap; }
@@ -304,6 +306,10 @@ button.mc-slot[draggable="true"] { cursor: grab; }
 .mc-name { max-width: 76px; min-height: 14px; padding: 0 3px; border-radius: 3px; background: rgba(0,0,0,.55); font-size: 10.5px; font-weight: 600;
   line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-seq { min-height: 12px; font: 500 9.5px/12px var(--font-num); color: rgba(255,255,255,.78); }
+.mc-kit.has-photo { position: relative; width: 34px; height: 34px; background: #ECECEC; }
+.mc-kit .mp-photo { width: 100%; height: 100%; border: 0; border-radius: inherit; }
+.mc-kit.has-photo b { position: absolute; right: -6px; bottom: -4px; min-width: 15px; height: 15px; padding: 0 2px; border-radius: 3px;
+  background: #ECECEC; color: #111; font: 600 9.5px/15px var(--font-num); text-align: center; box-shadow: 0 1px 2px rgba(0,0,0,.45); }
 .mc-slot.is-empty .mc-kit { background: transparent; border: 1px dashed rgba(255,255,255,.45); box-shadow: none; }
 .mc-slot.is-empty .mc-name { background: none; }
 .mc-box.is-picking button.mc-slot .mc-kit { outline: 1px solid rgba(var(--gold-rgb), .7); outline-offset: 2px; }
