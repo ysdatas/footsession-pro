@@ -86,7 +86,7 @@ async function loadList() {
 
     // Une saison se pose d'un coup au calendrier : vides et lointaines, ces séances y restent,
     // elles n'encombrent pas le haut de cette liste.
-    const far = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
+    const far = todayIso(14);
     const near = (sessions || []).filter(s => s.procedures?.length || s.date_seance <= far);
     plannedLater = (sessions || []).length - near.length;
     sessionsCache = near.map(s => ({ ...s, equipe: sessionTeamsLabel(s) || s.equipe }));
@@ -145,7 +145,7 @@ function renderGrouped(list, searching) {
     weeks.get(key).push(s);
   });
 
-  const thisMonday = mondayOf(new Date().toISOString().slice(0, 10));
+  const thisMonday = mondayOf(todayIso());
   const keys = [...weeks.keys()].sort((a, b) => a.localeCompare(b));
   // La date reste l'axe des dossiers : les autres tris s'appliquent à l'intérieur.
   if (!sortAsc) keys.reverse();

@@ -10,7 +10,7 @@
    ============================================================ */
 
 const GPS_DAYS = [[7, '7 jours'], [30, '30 jours'], [90, '90 jours'], [365, '12 mois']];
-const gpsSince = (days) => { const d = new Date(); d.setDate(d.getDate() - days); return d.toISOString().slice(0, 10); };
+const gpsSince = (days) => todayIso(-days);
 const gpsDaysOptions = (cur) => GPS_DAYS.map(([d, l]) => `<option value="${d}"${cur === d ? ' selected' : ''}>${l}</option>`).join('');
 
 /* ---------- Joueur ---------- */
@@ -72,7 +72,7 @@ function gpsCell(vals, key) {
   return v;
 }
 function gpsScope() {
-  const live = gpsLive(), today = new Date().toISOString().slice(0, 10);
+  const live = gpsLive(), today = todayIso();
   if (GPS.pick !== 'periode') return { now: live.filter(i => String(i.id) === String(GPS.pick)).map(i => i.id), before: [] };
   const from = gpsSince(GPS.days), prev = gpsSince(GPS.days * 2);
   return { now: live.filter(i => i.date_seance >= from && i.date_seance <= today).map(i => i.id), before: live.filter(i => i.date_seance >= prev && i.date_seance < from).map(i => i.id) };

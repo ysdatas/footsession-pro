@@ -61,7 +61,7 @@ let catTeams = [], catSel = [], seasonStart = 8, loadRun = 0;   // catégories e
 /* ---------- Bornes de période ---------- */
 function periodRange() {
   const today = new Date();
-  const iso = d => d.toISOString().slice(0, 10);
+  const iso = isoLocal;
   if (currentPeriod === 'custom') {
     const f = document.getElementById('customFrom').value, t = document.getElementById('customTo').value;
     return (f && t) ? { from: f, to: t } : null;
@@ -132,7 +132,7 @@ function volumePerSession(sessions) {
 /** Série continue des 6 derniers mois (indépendante du filtre de période, pas des catégories). */
 async function sessionsPerMonth(sel) {
   const from = new Date(); from.setMonth(from.getMonth() - 5); from.setDate(1);
-  let query = sb.from('sessions').select('date_seance, team_id, other_team_ids').gte('date_seance', from.toISOString().slice(0, 10)).is('fusionnee_dans', null);
+  let query = sb.from('sessions').select('date_seance, team_id, other_team_ids').gte('date_seance', isoLocal(from)).is('fusionnee_dans', null);
   if (sel.length) query = query.or(catsFilter(sel));
   const { data, error } = await query;
   if (error) throw error;
@@ -237,7 +237,7 @@ async function exportAnalyticsPdf() {
       k.y += h + 12;
     }
     if (shown.length && empty.length) k.text(`Sans donnée sur la période : ${empty.join(', ').toLowerCase()}.`, { size: 7.6, color: PDF_MUTE });
-    k.save(pdfFileName('bilan', catSel.length ? team : 'club', new Date().toISOString().slice(0, 10)));
+    k.save(pdfFileName('bilan', catSel.length ? team : 'club', todayIso()));
     toast('PDF généré', 'success');
   } catch (e) {
     console.error('Export PDF du bilan impossible', e);

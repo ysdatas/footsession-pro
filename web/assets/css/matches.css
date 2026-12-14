@@ -32,6 +32,8 @@
 /* Sous l'adversaire, en texte simple : championnat | lieu. */
 .mt-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-top: 3px; font-size: var(--fs-xs); color: var(--text-secondary); }
 .mt-meta > span:first-child { color: var(--text-primary); font-weight: 500; }
+.mt-state { margin-top: 1px; }
+.mt-state > span:first-child { color: inherit; font-weight: 400; }
 .mt-sep { align-self: stretch; width: 1px; margin: 2px 0; background: #3a3a3f; }
 .mt-comment { font-size: var(--fs-sm); color: var(--text-secondary); font-style: normal; white-space: pre-line; }
 .mt-count { font: 500 var(--fs-sm)/1 var(--font-num); color: var(--text-secondary); white-space: nowrap; }

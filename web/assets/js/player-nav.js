@@ -149,7 +149,7 @@ async function requirePlayer() {
    du staff (lmfc_v87.sql) ? Le menu suit. */
 async function rehabNavCheck() {
   try { if (sessionStorage.getItem(`${REHAB_FLAG}-vu`)) return; sessionStorage.setItem(`${REHAB_FLAG}-vu`, '1'); } catch { return; }
-  const from = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const from = todayIso(-30);
   const [{ data, error }, msg] = await Promise.all([sb.rpc('my_rehab_sessions', { p_from: from }),
     sb.from('rehab_messages').select('id').limit(1)]);
   if (error) { if (error.code !== 'PGRST202') console.warn('Ma réathlé : séances illisibles', error.message); return; }

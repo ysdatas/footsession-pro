@@ -39,12 +39,15 @@ const pvByPlayer = (s) => !!PV.player?.auth_user_id && s.created_by === PV.playe
 async function mountPlayerVideos(root, { player, profile, onChange = null, upload = true }) {
   Object.assign(PV, { root, player, profile, onChange, upload, token: PV.token + 1 });
   PV.pick = { on: false, kind: 'seqs', ids: [] };
+  const want = Number(takeUrlParam('video')) || null, token = PV.token;   // lien direct (Retours de match › « Regarder ») : sert une fois
   ensureVideoModals();
   if (!root.dataset.pvBound) {
     root.dataset.pvBound = '1';
     root.addEventListener('click', pvClick);
   }
   await pvLoad();
+  const v = want && token === PV.token && PV.videos.find(x => x.id === want);
+  if (v) openVideoWorkspace({ video: v, url: PV.urls.get(v.id), player: PV.player, profile: PV.profile, onChange: pvLoad });
 }
 
 /* La page quitte la vue du joueur (retour à la liste) : plus rien à redessiner. */

@@ -29,6 +29,21 @@ const ccWhen = (iso) => {
 const ccTime = (iso) => new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
   .format(new Date(iso));
 const $cc = (sel) => CC.root.querySelector(sel);
+/* Staff : le nom d'un joueur mène à sa fiche (players.auth_user_id ; la RLS ne rend que les joueurs qu'il voit). */
+const ccPlayerIds = new Map();   // auth_user_id → players.id, ou null
+async function ccLoadPlayerIds() {
+  if (CC.player) return;
+  const want = [...new Set(CC.convs.flatMap(c => c.membres.filter(m => m.joueur && !ccPlayerIds.has(m.user_id)).map(m => m.user_id)))];
+  if (!want.length) return;
+  const { data, error } = await sb.from('players').select('id, auth_user_id').in('auth_user_id', want);
+  if (error) return console.warn('Fiches des joueurs de la messagerie illisibles', error.message);
+  want.forEach(u => ccPlayerIds.set(u, null));
+  (data || []).forEach(p => ccPlayerIds.set(p.auth_user_id, p.id));
+}
+const ccMember = (m, conv) => {
+  const pid = !CC.player && m.joueur && ccPlayerIds.get(m.user_id);
+  return pid ? playerLink(pid, m.nom, ' title="Ouvrir sa fiche"', `messages?c=${conv}`) : escapeHtml(m.nom);
+};
 
 async function mountClubChat(root, { player = false, extra = '' } = {}) {
   Object.assign(CC, { root, player });
@@ -56,6 +71,7 @@ async function ccLoadConvs() {
     return;
   }
   CC.convs = data || [];
+  await ccLoadPlayerIds();
   ccRenderConvs();
 }
 
@@ -78,8 +94,8 @@ async function ccOpen(id) {
   $cc('[data-cc-main]').innerHTML = `
     <header class="cc-head">
       <button type="button" class="btn btn-sm cc-back" data-cc-back aria-label="Retour aux conversations"><span class="arr arr-prev" aria-hidden="true"></span></button>
-      <div class="cc-title"><h2 class="as-h3">${escapeHtml(c ? ccName(c) : 'Conversation')}</h2>
-        ${c?.groupe ? `<p class="text-muted">${escapeHtml(c.membres.map(m => m.nom).join(', '))}</p>` : ''}</div>
+      <div class="cc-title"><h2 class="as-h3">${!c ? 'Conversation' : c.groupe || c.titre ? escapeHtml(ccName(c)) : c.membres.map(m => ccMember(m, c.id)).join(', ') || 'Conversation'}</h2>
+        ${c?.groupe ? `<p class="text-muted">${c.membres.map(m => ccMember(m, c.id)).join(', ')}</p>` : ''}</div>
       ${c?.groupe ? `<div class="cc-acts">${staffGroup ? '<button type="button" class="btn btn-sm" data-cc-add>Ajouter</button>' : ''}
         <button type="button" class="btn btn-sm" data-cc-rename>Renommer</button>
         <button type="button" class="btn btn-sm" data-cc-leave>Quitter</button></div>` : ''}

@@ -9,10 +9,10 @@
    du bilan du staff. Aucun calcul de charge, aucune alerte.
    Dépend de session-edit-page.js (attendance, savedSessionId,
    myProfile), session-roster.js (rosterName, savedAtt), procedure-time.js
-   (participe), rpe.js.
+   (participe), rpe.js, remind-ui.js (« Relancer » les manquants, facultatif).
    ============================================================ */
 
-const SRPE = { rows: new Map(), others: new Map(), bound: false };
+const SRPE = { rows: new Map(), others: new Map(), missing: [], bound: false };
 
 async function initSessionRpe() {
   const card = document.getElementById('srpeCard');
@@ -47,6 +47,7 @@ function renderSessionRpe() {
   const answered = people.filter(p => p.r).sort((x, y) => y.r.rpe - x.r.rpe || rosterName(x.a).localeCompare(rosterName(y.a), 'fr'));
   const away = people.filter(p => !p.r && p.away);
   const missing = people.filter(p => !p.r && p.exp && !p.away);
+  SRPE.missing = missing.map(({ a }) => ({ id: a.player_id, name: rosterName(a) }));
   const vals = answered.map(p => p.r.rpe);
   document.getElementById('srpeCount').textContent = `${answered.length}/${answered.length + missing.length}`;
   const avg = vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
@@ -66,7 +67,7 @@ function renderSessionRpe() {
         dups.length ? ` | <span class="text-danger">aussi noté avec ${escapeHtml(dups.map(x => `${x.other_label} (${x.other_rpe})`).join(', '))}</span>` : ''}</span>
       <button class="btn btn-sm" type="button" data-srpe="${a.player_id}" aria-label="Corriger le RPE de ${escapeHtml(rosterName(a))}">Corriger</button>
     </div>`).join('')}</div>` : ''}
-    ${missing.length ? `<p class="srpe-miss-h">Sans réponse (${missing.length})</p><div class="srpe-miss">${missing.map(({ a }) =>
+    ${missing.length ? `<p class="srpe-miss-h">Sans réponse (${missing.length})${typeof openRemindDialog === 'function' ? ' <button type="button" class="btn btn-sm" data-srpe-remind>Relancer</button>' : ''}</p><div class="srpe-miss">${missing.map(({ a }) =>
       `<button type="button" class="chip" data-srpe="${a.player_id}" title="Saisir à sa place">${escapeHtml(rosterName(a))}</button>`).join('')}</div>` : ''}
     ${away.length ? `<p class="srpe-miss-h">Notés à une autre séance de la demi-journée (${away.length})</p><div class="srpe-miss">${away.map(({ a, away: w }) =>
       `<button type="button" class="chip" data-srpe="${a.player_id}" title="${escapeHtml(`Avec ${w.other_label}${w.other_rpe != null ? ` : ${w.other_rpe}` : ''}. Saisir ici l’y retire.`)}">${escapeHtml(`${rosterName(a)} – ${w.other_label}`)}</button>`).join('')}</div>` : ''}
@@ -75,6 +76,11 @@ function renderSessionRpe() {
 }
 
 function editSessionRpe(e) {
+  // Relancer (remind-ui.js) : ceux qui n'ont pas répondu ; la base garde ceux qui peuvent encore répondre (J à J+2, compte, appareil).
+  if (e.target.closest('[data-srpe-remind]')) {
+    const titre = document.getElementById('f-titre').value.trim() || 'Séance', date = document.getElementById('f-date').value;
+    return openRemindDialog({ kind: 'rpe_seance', id: savedSessionId, label: `${titre} – ${fmtDate(date)}`, players: SRPE.missing });
+  }
   const b = e.target.closest('[data-srpe]');
   if (!b) return;
   const id = Number(b.dataset.srpe), a = attendance.find(x => x.player_id === id);

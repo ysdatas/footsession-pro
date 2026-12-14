@@ -295,7 +295,7 @@ function openCompileSheet({ player, seqs, videoOf, urlOf, onSaved, profile }) {
   $c('#vcClose').addEventListener('click', close);
   document.getElementById('vcModal').addEventListener('click', (e) => { if (e.target.id === 'vcModal') close(); });
 
-  const fileName = (ids, type) => `${ids.length > 1 ? 'compilation' : 'sequence'}-${name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-')}-${new Date().toISOString().slice(0, 10)}.${compileExt(type)}`;
+  const fileName = (ids, type) => `${ids.length > 1 ? 'compilation' : 'sequence'}-${name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-')}-${todayIso()}.${compileExt(type)}`;
   async function generate(ids) {
     if (st.running || !ids.length) return;
     st.running = true; st.cancel = false;

@@ -206,6 +206,10 @@ const fmtDate = (d) => {
   const date = new Date(d + 'T00:00:00');
   return date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
 };
+/* Jour « AAAA-MM-JJ » à l'heure de l'appareil. toISOString() donne le jour UTC :
+   entre minuit et 1 h (2 h l'été), c'est encore la veille. */
+const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const todayIso = (days = 0) => { const d = new Date(); d.setDate(d.getDate() + days); return isoLocal(d); };
 /* Majuscule initiale (« juil. 2024 » → « Juil. 2024 »). */
 /* Fonction pas encore activée en base : un message simple pour l'utilisateur,
    le détail technique dans la console (pour l'administrateur technique). */

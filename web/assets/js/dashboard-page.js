@@ -58,7 +58,7 @@ const attnCard = ({ href, icon, value, label, detail, tone = '' }) => `
 
 async function renderAttention(profile, can) {
   const box = document.getElementById('homeAttn');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   try {
     const none = Promise.resolve({ data: [], count: 0 });
     const month = monthLabelNow();

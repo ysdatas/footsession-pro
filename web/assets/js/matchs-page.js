@@ -125,7 +125,7 @@ async function loadPlayers() {
 async function loadMatches() {
   const list = document.getElementById('matchList');
   // Doublons cherchés dans tout le club (la RLS limite) : un match saisi dans une équipe, importé dans une autre.
-  const [{ data, error }, all, decided] = await Promise.all([byTeam(sb.from('matches').select('*, match_players(count)')).order('date_match', { ascending: false }),
+  const [{ data, error }, all, decided] = await Promise.all([byTeam(sb.from('matches').select('*, match_players(count), match_feedback(count), player_videos(count)')).order('date_match', { ascending: false }),
     sb.from('matches').select('id, team_id, date_match, heure, adversaire, competition, lieu, score_pour, score_contre, ext_source'),
     sb.from('match_not_duplicates').select('match_a, match_b')]);   // lmfc_v53.sql ; sans elle, aucune décision
   if (error) {
@@ -178,6 +178,18 @@ function mtMeta(m, comp) {
   const parts = [head && `<span${full !== head ? ` title="${escapeHtml(full)}"` : ''}>${escapeHtml(head)}</span>`, LIEUX[m.lieu] && `<span>${escapeHtml(LIEUX[m.lieu])}</span>`].filter(Boolean);
   return parts.join('<span class="mt-sep" aria-hidden="true"></span>');
 }
+/* État du retour d'un match joué, sous le championnat : vidéo et accès des joueurs (staff vidéo),
+   avis reçus sur les joueurs de la feuille. Rien pour un match à venir. */
+const MT_ACCES = { aucun: 'staff seulement', equipe: 'équipe', feuille: 'feuille de match' };
+function mtState(m) {
+  if (!m.date_match || m.date_match > todayIso()) return '';
+  const video = typeof mvCan === 'function' && mvCan();   // match-video.js
+  const n = m.match_players?.[0]?.count || 0, avis = m.match_feedback?.[0]?.count || 0;
+  const ids = m.acces_joueurs_ids || [];
+  const acc = m.acces_joueurs === 'selection' ? `${ids.length} joueur${ids.length > 1 ? 's' : ''}` : MT_ACCES[m.acces_joueurs];
+  const parts = [video && (m.player_videos?.[0]?.count ? 'Vidéo' : 'Sans vidéo'), video && acc && `Accès : ${acc}`, n && `${avis}/${n} avis`].filter(Boolean);
+  return parts.length ? `<small class="mt-meta mt-state">${parts.map(p => `<span>${escapeHtml(p)}</span>`).join('<span class="mt-sep" aria-hidden="true"></span>')}</small>` : '';
+}
 function renderMatches() {
   renderComps();
   renderMatchBulk();
@@ -191,7 +203,7 @@ function renderMatches() {
     const on = pick.ids.has(m.id);
     return `<button type="button" class="mt-row${pick.on ? ` is-selectable${on ? ' is-picked' : ''}` : ''}" data-match="${m.id}"${pick.on ? ` role="checkbox" aria-checked="${on}"` : ''}>
       ${pick.on ? selCheckHtml(on) : ''}${mtDate(m)}
-      <span class="mt-main"><strong>${escapeHtml(m.adversaire)}${twin ? ` <span class="mt-dup" title="${escapeHtml(`Même date et même adversaire : ${twin.map(t => `${t.adversaire}${teamName(t.team_id) ? ` (${teamName(t.team_id)})` : ''}`).join(', ')}`)}">Doublon ?</span>` : ''}</strong>${sub ? `<small class="mt-meta">${sub}</small>` : ''}</span>
+      <span class="mt-main"><strong>${escapeHtml(m.adversaire)}${twin ? ` <span class="mt-dup" title="${escapeHtml(`Même date et même adversaire : ${twin.map(t => `${t.adversaire}${teamName(t.team_id) ? ` (${teamName(t.team_id)})` : ''}`).join(', ')}`)}">Doublon ?</span>` : ''}</strong>${sub ? `<small class="mt-meta">${sub}</small>` : ''}${mtState(m)}</span>
       <span class="mt-count">${players ? `${players} joueur${players > 1 ? 's' : ''}` : ''}</span>
       ${scoreHtml(m)}
     </button>`;
@@ -292,7 +304,7 @@ async function openMatch(m) {
   editing = { id: m?.id || null, orig: m || null, rows: new Map(), removed: new Set(), editable: canEditMatch(m),
     extras: [...(m?.hors_plateforme || [])], hadExtras: !!m?.hors_plateforme?.length };   // hors plateforme (lmfc_v37.sql)
   const set = (id, v) => { document.getElementById(id).value = v ?? ''; };
-  set('m-adv', m?.adversaire); set('m-date', m?.date_match || new Date().toISOString().slice(0, 10));
+  set('m-adv', m?.adversaire); set('m-date', m?.date_match || todayIso());
   set('m-heure', m?.heure?.slice(0, 5)); set('m-stade', m?.stade);
   set('m-comp', m?.competition); set('m-lieu', m?.lieu); set('m-pour', m?.score_pour); set('m-contre', m?.score_contre);
   const ext = document.getElementById('m-ext');
@@ -335,7 +347,7 @@ async function openMatch(m) {
   maFill(m);   // accès des joueurs (match-access.js, lmfc_v76.sql)
   editing.snap = matchSnapshot();
   // Relances (lmfc_v59.sql) : match enregistré, déjà joué, staff qui relance.
-  document.getElementById('mRemind').classList.toggle('hidden', !(m?.id && m.date_match <= new Date().toISOString().slice(0, 10)
+  document.getElementById('mRemind').classList.toggle('hidden', !(m?.id && m.date_match <= todayIso()
     && ['admin', 'coach', 'prepa', 'analyste'].includes(myProfile.role)));   // fiche d'un joueur ouverte depuis ce match : rien de non enregistré ne doit se perdre
 }
 

@@ -1,6 +1,6 @@
 /* ============================================================
    LMFC Performance — remind-ui.js
-   Relancer des joueurs (lmfc_v50.sql, lmfc_v59.sql) : RPE d'un match, avis
+   Relancer des joueurs (lmfc_v50.sql, lmfc_v59.sql) : RPE d'un match ou d'une séance, avis
    après le match, vidéos pas encore regardées. Une seule fenêtre :
      1. la base fait l'aperçu (rien n'est écrit) : qui serait relancé, et
         pourquoi les autres ne le seraient pas (déjà à jour, sans compte…) ;
@@ -9,13 +9,14 @@
      3. « Envoyer » : la base trace, le Worker livre par paquets de 12 et rend
         compte : notifié, ou non reçu (téléphone injoignable) ;
      4. les dernières relances : envoyée, reçue ou non, ouverte par le joueur.
-   openRemindDialog({ kind: 'rpe_match' | 'avis' | 'video' | 'courbatures' | 'formulaire', id, players: [{ id, name }], label })
+   openRemindDialog({ kind: 'rpe_match' | 'rpe_seance' | 'avis' | 'video' | 'courbatures' | 'formulaire', id, players: [{ id, name }], label })
    Pas de délai entre deux relances (lmfc_v79.sql) : le staff relance quand il veut.
    Dépend de app.js (el, toast, escapeHtml) et de supabase-client.js (siteApi).
    ============================================================ */
 
 const REMIND_KINDS = {
   rpe_match: { title: 'Relancer : RPE du match', rpc: 'rpe_remind_take', kind: 'match', route: 'push/rpe', journal: 'rpe' },
+  rpe_seance: { title: 'Relancer : RPE de la séance', rpc: 'rpe_remind_take', kind: 'seance', route: 'push/rpe', journal: 'rpe', by: 'session_id' },
   avis: { title: 'Relancer : avis sur le match', rpc: 'remind_take', kind: 'avis', route: 'push/remind', journal: 'avis' },
   video: { title: 'Relancer : vidéos à regarder', rpc: 'remind_take', kind: 'video', route: 'push/remind', journal: 'video' },
   // lmfc_v79.sql : courbatures du jour (sans identifiant) et un formulaire (id : le formulaire).

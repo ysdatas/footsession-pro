@@ -98,7 +98,7 @@ const teamsForSession = () => (window.CLUB_TEAMS || []).filter(t => myProfile.ro
   if (EDITOR_MODE === 'edit') {
     showSavedSession();
   } else {
-    document.getElementById('f-date').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('f-date').value = todayIso();
     const mine = teamsForSession();
     sessionTeamId = mine.some(t => t.id === currentTeamId()) ? currentTeamId() : mine.length === 1 ? mine[0].id : null;
     await loadPlayersForNew();
@@ -142,7 +142,7 @@ const teamsForSession = () => (window.CLUB_TEAMS || []).filter(t => myProfile.ro
    jour séparerait le RPE (sur l'une) du contenu (sur l'autre). */
 async function offerPlanned() {
   if (EDITOR_MODE !== 'create' || savedSessionId || !CAN_WRITE || !sessionTeamId) return;
-  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const day = todayIso;
   const { data, error } = await sb.from('sessions').select('id, titre, date_seance, heure, procedures(id)').eq('team_id', sessionTeamId).is('fusionnee_dans', null)
     .gte('date_seance', day(-7)).lte('date_seance', day(14)).order('date_seance').order('heure');
   if (error) return console.warn('Séances prévues illisibles', error);
@@ -171,7 +171,7 @@ function showSavedSession() {
 function onSessionCreated() {
   showSavedSession();
   renderShare();
-  document.getElementById('editorSubtitle').textContent = `Créée le ${new Date().toISOString().slice(0, 10)} – enregistrée à chaque modification`;
+  document.getElementById('editorSubtitle').textContent = `Créée le ${todayIso()} – enregistrée à chaque modification`;
 }
 
 /* Principes déjà utilisés par le club : proposés à la saisie, pour que le

@@ -66,9 +66,11 @@ function mvDraw() {
   const sheet = mvTargets();
   document.getElementById('mvList').innerHTML = MV.videos.length ? MV.videos.map((rows, i) => {
     const missing = sheet.filter(pid => !rows.some(r => r.player_id === pid)).length;
+    const w = rows.find(r => sheet.includes(r.player_id)) || rows[0];   // « Regarder » : la ligne d'un joueur de la feuille
     return `<article class="mv-item">
       <div class="mv-what"><b>${escapeHtml(rows[0].titre)}</b><small>${rows.length} joueur${rows.length > 1 ? 's' : ''} la voi${rows.length > 1 ? 'ent' : 't'}</small></div>
-      <div class="mv-acts">${MV.saved.has(rows[0].storage_path)
+      <div class="mv-acts"><a class="btn btn-sm" href="videos?player=${Number(w.player_id)}&amp;video=${Number(w.id)}" title="${escapeHtml(`Ouvrir la vidéo, avec les séquences de ${playerName(playerOf(w.player_id))}`)}">Regarder</a>
+        ${MV.saved.has(rows[0].storage_path)
         ? `<button type="button" class="btn btn-sm btn-primary" data-mv-resume="${i}" title="${escapeHtml(`${MV.saved.get(rows[0].storage_path) || 'XML'} : ajouter d’autres actions ou modifier celles déjà importées`)}">Modifier l’import XML</button>
            <button type="button" class="btn btn-sm" data-mv-xml="${i}">Importer un autre XML</button>`
         : MV.withSeqs.has(rows[0].storage_path)
