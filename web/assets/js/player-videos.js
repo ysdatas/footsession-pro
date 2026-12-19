@@ -429,19 +429,20 @@ function ensureVideoModals() {
   }).observe(document.getElementById('wsModal'), { attributes: true, attributeFilter: ['class'] });
 }
 
-const pvWs = { dirty: false, after: null, list: [], i: -1, profile: null, ws: null, busy: false };
+const pvWs = { dirty: false, after: null, list: [], i: -1, profile: null, ws: null, busy: false, analyse: false };
 /* playlist : les séquences dans l'ordre de la liste affichée ({ seqId,
    video, player, label, url? }) ; « ‹ Précédent » et « Suivant › » passent
    de l'une à l'autre sans fermer le lecteur. Chaque séquence est relue
    par la base au montage (RLS) et son lien signé par le Worker : une
-   séquence non autorisée ne s'affiche jamais. */
-async function openVideoWorkspace({ video, url, player, profile, seqId = null, onChange = null, playlist = null }) {
+   séquence non autorisée ne s'affiche jamais.
+   analyse : clips d'analyse au lieu des capsules (analyse-view.js). */
+async function openVideoWorkspace({ video, url, player, profile, seqId = null, onChange = null, playlist = null, analyse = false }) {
   ensureVideoModals();
   if (!url) {
     try { url = await videoUrl(video.storage_path); } catch (e) { console.warn('Lien de lecture indisponible', e); }
   }
   if (!url) return toast(PV.signError ? `Lecture impossible : ${PV.signError.message}` : 'Vidéo introuvable dans le stockage.', 'error');
-  pvWs.dirty = false; pvWs.after = onChange; pvWs.profile = profile;
+  pvWs.dirty = false; pvWs.after = onChange; pvWs.profile = profile; pvWs.analyse = analyse;
   pvWs.list = seqId && playlist ? playlist : [];
   pvWs.i = pvWs.list.findIndex(it => it.seqId === seqId);
   openModal('wsModal');
@@ -452,7 +453,7 @@ async function wsMount(it) {
   document.getElementById('playerVideo')?.pause();
   const { list, i } = pvWs;
   pvWs.ws = await mountVideoWorkspace(document.getElementById('wsRoot'), {
-    video: it.video, src: it.url, player: it.player, mode: 'staff', userId: pvWs.profile.id, focusSeq: it.seqId,
+    video: it.video, src: it.url, player: it.player, mode: 'staff', userId: pvWs.profile.id, focusSeq: it.seqId, analyse: pvWs.analyse,
     readOnly: isReader(pvWs.profile.role),   // lecteur : consultation seule
     onChange: () => { pvWs.dirty = true; },
     // Précédent / Suivant sous l'image, avec Lecture/Pause et Stop (video-workspace.js), dans l'ordre de la liste.

@@ -209,7 +209,7 @@ function anPlay(space) {
     player: AN.players?.find(p => p.id === c.player_id) || AN.player,
     video: (AN.allVideos || AN.videos).find(v => v.id === (c.own_video ?? c.video_id)) })).filter(it => it.video);
   document.getElementById('anVideo')?.pause();
-  if (items[0]) openVideoWorkspace({ video: items[0].video, player: items[0].player, profile: AN.profile, seqId: items[0].seqId, playlist: items, onChange: anReload });
+  if (items[0]) openVideoWorkspace({ video: items[0].video, player: items[0].player, profile: AN.profile, seqId: items[0].seqId, playlist: items, analyse: true, onChange: anReload });
 }
 
 /* Départ ↔ arrivée des passes : le filtre de hauteur suit l'extrémité regardée. */

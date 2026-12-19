@@ -42,7 +42,9 @@
    rien ne s'écrit de soi-même (statut « Vu », miniatures).
 
    mountVideoWorkspace(root, { video, src, player, mode: 'player'|'staff',
-     userId, focusSeq, onChange, backHref, history, readOnly }) → { video, canLeave }
+     userId, focusSeq, onChange, backHref, history, readOnly, analyse }) → { video, canLeave }
+   analyse : clips d'analyse (video_sequences.clip_analyse, staff seulement,
+   lmfc_v96.sql) au lieu des capsules ; « Lire les vidéos » de l'Analyse.
    ============================================================ */
 
 const VW_FPS = 25;                 // pas « image par image »
@@ -82,7 +84,7 @@ const VW_VIEW_ACTS = new Set(['toggle', 'stop', 'chain', 'chain-stop', 'chain-pr
 /* nav : { index, total, label, onStep(±1) } quand la séquence fait partie d'une liste (« Mes vidéos »,
    « À traiter », vidéos d'un joueur) : Précédent et Suivant sont alors dans la barre, sous l'image,
    autour de Lecture/Pause et Stop ; l'ordre et les filtres de la liste viennent de la page. */
-async function mountVideoWorkspace(root, { video, src, player, mode, userId, focusSeq = null, onChange = null, backHref = null, history: useHistory = false, readOnly = false, nav = null }) {
+async function mountVideoWorkspace(root, { video, src, player, mode, userId, focusSeq = null, onChange = null, backHref = null, history: useHistory = false, readOnly = false, nav = null, analyse = false }) {
   // Nouveau montage dans le même conteneur (autre séquence, Précédent / Suivant) :
   // l'élément est remplacé, et les écouteurs du montage précédent partent avec
   // lui. Avant, ils restaient : un retour envoyé sur la séquence ouverte partait
@@ -196,7 +198,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     }).catch(e => console.warn('Courbe de visionnage', e));
   }
 
-  const { data, error } = await sb.from('video_sequences').select('*').eq('video_id', video.id).eq('clip_analyse', false).order('start_sec');   // capsules (lmfc_v96.sql)
+  const { data, error } = await sb.from('video_sequences').select('*').eq('video_id', video.id).eq('clip_analyse', analyse).order('start_sec');   // capsules ou clips d'analyse (lmfc_v96.sql)
   if (error) {
     console.error('Séquences illisibles', error);
     $w('[data-el="side"]').innerHTML = `<p class="text-danger vw-hint">${/video_sequences/.test(error.message)
@@ -683,7 +685,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   async function insertSeq(fields) {
     setSave('saving');
     const { data: row, error: err } = await sb.from('video_sequences')
-      .insert({ club_id: video.club_id, player_id: video.player_id, video_id: video.id, ...fields }).select('*').single();
+      .insert({ club_id: video.club_id, player_id: video.player_id, video_id: video.id, ...(analyse && { staff_only: true, clip_analyse: true }), ...fields }).select('*').single();
     if (err) { console.error('Séquence non créée', err); setSave('error'); toast(`Séquence non créée : ${err.message}`, 'error'); return null; }
     setSave('saved');
     w.seqs.push(row); render(); onChange?.();
