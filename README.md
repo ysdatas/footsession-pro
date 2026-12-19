@@ -483,6 +483,12 @@ staff les partage. Ce n'est plus « un coach ne voit que ses données ».
                                            et codée (ou importée par le staff) dédoublée, l'originale reste au
                                            joueur, la copie emporte le codage ; analyse_v96_ok() (témoin) ; après
                                            lmfc_v95.sql ; retour arrière : lmfc_v96_retour.sql
+115. supabase/lmfc_v97.sql                 chrono du match posé sur la vidéo : player_videos.chrono (début / fin de
+                                           chaque mi-temps, buts, noms ; video_chrono_clean) ; set_video_chrono
+                                           (staff vidéo en modification, toutes les lignes du même fichier) ;
+                                           mi-temps et minute des clips calculées, bandeau de score ;
+                                           analyse_v97_ok() (témoin) ; après lmfc_v96.sql ; retour arrière :
+                                           lmfc_v97_retour.sql
 ```
 
 ### `lmfc_v24.sql` + `lmfc_v25.sql` — bibliothèque vidéo

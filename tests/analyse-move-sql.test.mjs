@@ -40,13 +40,13 @@ const clip = async (id) => {   // comme la page le lit : séquence + codage
 const nSeq = async () => (await q('select count(*)::int n from public.video_sequences')).rows[0].n;
 
 await db.exec(`insert into public.player_videos (id, club_id, player_id, titre, storage_path) overriding system value values (301, 1, ${J.pro}, 'Match A', 'r2/1/a.mp4');`);
-const duel = { action: 'duel_sol', resultat: 'ok', categorie: 'interception', zone_depart: 'carre', periode: 2, pression: true, x1: 40, y1: 30, minute_match: 61, tags: ['Anticipation'] };
+const duel = { action: 'duel_sol', resultat: 'ok', categorie: 'interception', tiers_depart: '2', periode: 2   /* duels : plus de zone, la hauteur seule */, pression: true, x1: 40, y1: 30, minute_match: 61, tags: ['Anticipation'] };
 const id = await save(P.coachPro, null, 'Séquence 1', 12.5, 19, duel);
 const orig = await clip(id);
 
 /* ---------- Déplacement : Duels terrestres → Centres ---------- */
 const { code, lost } = js(`anMoveCode(${JSON.stringify(orig)}, 'centre')`);
-assert.deepEqual(lost, ['resultat', 'zone_depart', 'categorie'], 'ce qui part est annoncé avant d’écrire');
+assert.deepEqual(lost, ['resultat', 'categorie'], 'ce qui part est annoncé avant d’écrire');
 await save(P.coachPro, id, null, orig.start_sec, orig.end_sec, js(`anCodePayload(${JSON.stringify({ ...code })})`));
 const moved = await clip(id);
 assert.deepEqual([moved.action, moved.resultat, moved.categorie, moved.zone_depart], ['centre', null, null, null], 'centre en base, « Gagné » pas devenu « Réussi »');

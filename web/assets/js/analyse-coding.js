@@ -38,6 +38,7 @@ function anEnsureModal() {
   const m = document.getElementById('anCodeModal');
   m.addEventListener('click', anDraftClick);
   m.addEventListener('change', anDraftChange);
+  m.addEventListener('toggle', (e) => { if (e.target.matches?.('.an-xy-more')) AN.xyOpen = e.target.open; }, true);   // « Coordonnées » reste ouvert d'une séquence à l'autre
   m.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'anTagInput') { e.preventDefault(); anDraftAddTag(); } });
 }
 
@@ -89,11 +90,14 @@ function anOpenBulk(ids) {
   document.querySelector('#anCodeModal [data-and="save"]').textContent = `Appliquer ${ids.length > 1 ? `aux ${ids.length} séquences` : 'à la séquence'}`;
 }
 
+const AN_LIGNES_SHORT = { aucune: 'Aucune', premiere: '1re ligne', mediane: 'Médiane', derniere: 'Dernière', plusieurs: 'Plusieurs' };
 function anDraftRow(d) {
   const cur = AN.draft[d.key];
   return `<div class="an-crow" role="group" aria-label="${esc(d.label)}" data-row="${d.key}"><span class="an-crow-l">${esc(d.label)}</span><div class="an-crow-b">${d.values.map(([v, l]) => {
     const on = cur != null && String(cur) === v;
-    return `<button type="button" class="an-chip${on ? ' is-on' : ''}" data-and="set" data-key="${d.key}" data-value="${esc(v)}" aria-pressed="${on}">${esc(l)}</button>`;
+    // Zones : le nom du schéma seul (« Zone 1 »), l'ancien nom en bulle : la rangée tient sur deux lignes.
+    const short = d.values === AN_ZONES ? AN_ZONE_NAMES[v][0] : d.values === AN_LIGNES ? AN_LIGNES_SHORT[v] : l;
+    return `<button type="button" class="an-chip${on ? ' is-on' : ''}" data-and="set" data-key="${d.key}" data-value="${esc(v)}" aria-pressed="${on}"${short !== l ? ` title="${esc(l)}" aria-label="${esc(l)}"` : ''}>${esc(short)}</button>`;
   }).join('')}</div></div>`;
 }
 
@@ -114,11 +118,13 @@ const anNumInput = (k, label, attrs) => `<label class="an-xy"><span>${label}</sp
 /* Découpage dans la vidéo et minute du match (si elle est connue) : propres à UN clip. */
 function anDraftClipRow() {
   const d = AN.draft, at = anTlTime(AN.draftClip.video_id);   // la vidéo de CE clip est-elle dans le lecteur ?
-  const here = (k, l) => (at == null ? '' : `<button type="button" class="btn btn-sm btn-ghost" data-and="here" data-key="${k}" title="Reprendre la position de la vidéo (${fmtT(at)})">${l}</button>`);
-  return `<div class="an-crow"><span class="an-crow-l">Clip (temps vidéo)</span><div class="an-crow-b an-xys">
-      ${anNumInput('start_sec', `Début (s) · ${fmtT(d.start_sec ?? 0)}`, 'min="0" step="0.1"')}${here('start_sec', '⇤ ici')}
-      ${anNumInput('end_sec', `Fin (s) · ${fmtT(d.end_sec ?? 0)}`, 'min="0" step="0.1"')}${here('end_sec', 'ici ⇥')}
-      ${anNumInput('minute_match', 'Minute du match', 'min="0" max="150" step="1" placeholder="inconnue"')}</div></div>`;
+  const here = (k, l) => (at == null ? '' : `<button type="button" class="btn btn-sm btn-ghost" data-and="here" data-key="${k}" title="Reprendre la position de la vidéo (${fmtT(at)})"
+    aria-label="${k === 'start_sec' ? 'Début' : 'Fin'} à la position de la vidéo (${fmtT(at)})">${l}</button>`);
+  return `<div class="an-crow"><span class="an-crow-l">Clip (s)</span><div class="an-crow-b an-xys">
+      ${anNumInput('start_sec', `Début · ${fmtT(d.start_sec ?? 0)}`, 'min="0" step="0.1"')}${here('start_sec', '⇤')}
+      ${anNumInput('end_sec', `Fin · ${fmtT(d.end_sec ?? 0)}`, 'min="0" step="0.1"')}${here('end_sec', '⇥')}
+      ${anNumInput('minute_match', 'Minute', `min="0" max="150" step="1" placeholder="${AN.draftClip.minute_label ? `auto ${AN.draftClip.minute_label}` : 'inconnue'}"
+        title="${AN.draftClip.minute_label ? 'Calculée avec les repères de mi-temps de la vidéo ; tapez une minute pour la remplacer' : 'Posez les repères de mi-temps (Chrono) pour la calculer'}"`)}</div></div>`;
 }
 
 function anRenderDraft() {
@@ -139,8 +145,8 @@ function anDraftHtml() {
   return `${anDraftClipRow()}${rows.join('')}
     <div class="an-crow"><span class="an-crow-l">Points (0 à 100)</span><div class="an-cpitch">
       <div class="an-cpitch-svg" id="anCodePitch">${anDraftPitch()}</div>
-      <div class="an-xys">${xy('x1', 'x départ')}${xy('y1', 'y départ')}${A?.xy2 ? xy('x2', 'x arrivée') + xy('y2', 'y arrivée') : ''}
-        <button type="button" class="btn btn-sm btn-ghost" data-and="clear-xy">Effacer les points</button></div></div></div>
+      <div class="an-xys"><button type="button" class="btn btn-sm btn-ghost" data-and="clear-xy">Effacer les points</button>
+        <details class="an-xy-more"${AN.xyOpen ? ' open' : ''}><summary>Coordonnées</summary><div class="an-xys">${xy('x1', 'x départ')}${xy('y1', 'y départ')}${A?.xy2 ? xy('x2', 'x arrivée') + xy('y2', 'y arrivée') : ''}</div></details></div></div></div>
     <div class="an-crow"><span class="an-crow-l">Tags</span><div class="an-crow-b">${tags}
       <input id="anTagInput" class="an-tag-input" list="anTagList" maxlength="40" placeholder="Nouveau tag" aria-label="Ajouter un tag">
       <datalist id="anTagList">${anKnownTags().filter(t => !d.tags.includes(t)).map(t => `<option value="${esc(t)}"></option>`).join('')}</datalist>

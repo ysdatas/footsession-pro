@@ -57,6 +57,9 @@ function anTlMount() {
         aria-label="Hauteur du lecteur : tirer, ou flèches haut et bas" title="Tirer pour régler la hauteur · double-clic : réglage de départ"></div>
       <div class="an-tl"><div class="an-tl-names" data-el="names"></div>
         <div class="an-tl-scroll"><div class="an-tl-track" data-el="track"></div></div></div>
+      <div class="an-split is-tall" data-split="tall" role="separator" aria-orientation="vertical" tabindex="0"
+        aria-label="Panneau de codage jusqu’en bas : tirer vers la gauche, ou flèche gauche ; Entrée l’active ou le retire"
+        title="Tirer vers la gauche : le panneau de codage descend jusqu’en bas, les pistes raccourcissent · double-clic sur le séparateur vertical : revenir"></div>
       <p class="an-dock-keys" data-el="keys"></p>
     </div></section>`);
   const dock = document.getElementById('anDock'), vid = anVid();
@@ -77,6 +80,7 @@ function anTlMount() {
   vid.addEventListener('timeupdate', anTlTick);
   anSplitMount(dock);
   anLibMount(anDockEl('side'));
+  vsMount(dock.querySelector('.an-dock-video'), vid, () => AN.videos.find(v => v.id === AN.tl.loaded)?.chrono);   // bandeau de score (video-score.js)
 }
 
 /* Un panneau de droite s'ouvre (codage, tags) : la timeline aussi, lecteur visible. */
@@ -174,6 +178,7 @@ function anTlRender() {
             AN.videos.map(x => `<option value="${x.id}"${x.id === v.id && !(tl.mode === 'all' && tl.allVids) ? ' selected' : ''}>${esc(x.titre)}</option>`).join('')}</select></label>
         <span class="an-tl-modes" role="group" aria-label="Vue de la timeline">${mode('video', 'Match entier')}${mode('all', 'Clips à la suite')}</span>
         ${tl.mode === 'all' ? '' : `${AN.players ? '' : `${anVideoSelect(v, 'poste', 'Poste', general('poste'))}${anVideoSelect(v, 'lieu', 'Lieu', general('lieu'))}`}
+          ${anChronoBarButton(v)}
           <button type="button" class="btn btn-sm" data-tl="import" title="Chaque action du XML donne un clip d’analyse ici et une capsule dans Vidéos joueurs">Importer un XML Sportscode</button>`}`}
     <span class="an-grow"></span>
     ${last ? `<button type="button" class="btn btn-sm" data-tl="undo" title="⌘Z ou Ctrl+Z">↶ Annuler : ${esc(last.label)}</button>` : ''}`;
@@ -185,10 +190,11 @@ function anTlRender() {
     if (tl.mode === 'video') { if (tl.loaded !== tl.video) anTlShow(tl.video); } else if (cur && tl.loaded !== cur.video_id) anTlGo(cur);
     anTlTrack(items);
     anTlMarks();
-    anDockEl('keys').textContent = `Espace : lecture · ← → : 2 s · B : boucle · clic : lire et coder · ⌘ clic ou glisser dans le vide : sélection · tirer un bord : rogner · glisser vers une autre piste : changer d’action · ⌥ glisser : copier · ⌘Z : annuler${
+    anDockEl('keys').textContent = `Espace : lecture · ← → : 2 s · Tab / ⇧ Tab : séquence suivante, précédente · B : boucle · clic : lire et coder · ⌘ clic ou glisser dans le vide : sélection · tirer un bord : rogner · glisser vers une autre piste : changer d’action · ⌥ glisser : copier · ⌘Z : annuler${
       tl.mode === 'video' ? ' · I / O : début, fin · Entrée : créer le clip' : ''}`;
   } else anVid()?.pause();
   anTlSel();
+  anChronoDraw();   // analyse-chrono.js : le panneau suit le match choisi
 }
 
 /* Échelle, pistes et segments ; la largeur suit le zoom (défilement horizontal natif). */
@@ -205,7 +211,7 @@ function anTlTrack(items) {
       <i class="an-seg-h is-start" data-trim="start" title="Tirer : changer le début"></i><span class="an-seg-t">${esc(all && AN.tl.allVids ? c.video_title : [c.player_name, c.label || 'Séquence'].filter(Boolean).join(' · '))}</span><i class="an-seg-h is-end" data-trim="end" title="Tirer : changer la fin"></i></button>`;
   const track = anDockEl('track');
   track.style.width = `${AN.tl.zoom * 100}%`;
-  track.innerHTML = `<div class="an-tl-ruler">${anTicks(D, AN.tl.zoom).map(t => `<span style="left:${pct(t)}%">${fmtT(t)}</span>`).join('')}</div>
+  track.innerHTML = `<div class="an-tl-ruler">${anTicks(D, AN.tl.zoom).map(t => `<span style="left:${pct(t)}%">${fmtT(t)}</span>`).join('')}${all ? '' : anChronoTrack(pct)}</div>
     ${AN_LANES.map(([k]) => `<div class="an-tl-lane" data-lane="${k}">${byLane[k].map(seg).join('')}</div>`).join('')}
     <div class="an-tl-mark" data-el="mark" hidden></div><div class="an-tl-head" data-el="head"></div><div class="an-tl-band" data-el="band" hidden></div>`;
   anTlHead();
@@ -229,6 +235,7 @@ function anTlHead() {
 function anTlTools() {
   const tl = AN.tl;
   return `<span class="an-grow"></span>
+    ${vsToggleButton('btn btn-sm', !AN.videos.find(v => v.id === tl.loaded)?.chrono)}
     <button type="button" class="btn btn-sm${tl.loop ? ' btn-primary' : ''}" data-tl="loop" aria-pressed="${tl.loop}" title="Touche B : rejouer le clip en cours">Boucle</button>
     <span class="an-tl-zoom" role="group" aria-label="Zoom des pistes"><button type="button" class="btn btn-sm" data-tl="zoom" data-value="-1" aria-label="Dézoomer les pistes"${tl.zoom === 1 ? ' disabled' : ''}>−</button>
       <output>${tl.zoom}×</output><button type="button" class="btn btn-sm" data-tl="zoom" data-value="1" aria-label="Zoomer les pistes"${tl.zoom === AN_TL_ZOOMS.at(-1) ? ' disabled' : ''}>+</button></span>

@@ -733,3 +733,19 @@ body.pa-body:has(.vw.is-annotating) { padding-bottom: env(safe-area-inset-bottom
 .pvx-fold[aria-expanded="true"] .ic { transform: rotate(180deg); }
 .pvx-fold[aria-expanded="true"] + .pvx-seqs { padding-top: 12px; }
 .pvx-hidden { color: var(--text-primary); }
+
+/* ---------- Bandeau de score sur une vidéo de match (video-score.js, lmfc_v97.sql) ----------
+   En haut à gauche, comme à la télévision : noms, score, minute. Chacun le masque pour lui (« Score »). */
+.vsb {
+  position: absolute; top: 10px; left: 10px; z-index: 3; display: inline-flex; align-items: stretch; max-width: calc(100% - 20px);
+  border-radius: 4px; overflow: hidden; background: rgba(12, 13, 16, .86); color: #fff; font: 600 13px/1 var(--font-main);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .45); pointer-events: none; user-select: none;
+}
+.vsb[hidden] { display: none; }
+.vsb > span { display: flex; align-items: center; padding: 6px 9px; white-space: nowrap; }
+.vsb > .vsb-team { display: block; line-height: 1; }
+.vsb-team { max-width: 15ch; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: .03em; }
+.vsb-score { gap: 5px; background: var(--gold, #d4af37); color: #17140a; font: 700 14px/1 var(--font-num); }
+.vsb-score i { font-style: normal; opacity: .6; }
+.vsb-clock { min-width: 50px; justify-content: center; background: rgba(255, 255, 255, .12); font: 600 13px/1 var(--font-num); }
+@media (max-width: 640px) { .vsb { top: 6px; left: 6px; font-size: 11px; } .vsb > span { padding: 4px 6px; } }

@@ -281,6 +281,7 @@ async function scCreate() {
     SC.done = true;   // le bouton ferme : rien n'est recréé
   } else closeModal('scImport');
   await SC.ctx.done(made);
+  if (made.length && typeof anChronoAsk === 'function') anChronoAsk(v.id);   // mi-temps pas posées : le chrono est proposé
   if (made.length || changed) {
     toast([made.length && `${scPlural(made.length, 'clip d’analyse', 'clips d’analyse')} pour ${scPlural(new Set(made.map(x => x.pid)).size, 'joueur')}`,
       SC.caps.length && `${scPlural(SC.caps.length, 'capsule')} dans Vidéos joueurs${visible ? ', visibles par chacun' : ', réservées au staff'}`,

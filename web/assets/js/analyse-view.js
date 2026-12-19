@@ -58,7 +58,7 @@ async function anReload() {
 /* Le contrôle qui a le focus, décrit par ses attributs : retrouvé après le dessin. */
 function anFocusKey(a) {
   if (!a?.closest?.('#anFilters, #pfAnalyse')) return null;
-  return ['data-an-f', 'data-an-tag', 'data-an', 'data-an-video', 'data-level', 'data-space', 'data-key', 'data-value', 'data-seq', 'data-id']
+  return ['data-an-f', 'data-an-tag', 'data-an', 'data-src', 'data-an-video', 'data-level', 'data-space', 'data-key', 'data-value', 'data-seq', 'data-id']
     .filter(n => a.hasAttribute(n)).map(n => `[${n}="${CSS.escape(a.getAttribute(n))}"]`).join('') || null;
 }
 
@@ -77,7 +77,7 @@ function anAllTags() { return [...new Set(AN.clips.flatMap(c => c.tags))].sort((
 /* Match · séquence · minutage, puis action, résultat et tags une fois codé. */
 function anClipName(c) {
   const A = AN_ACTIONS[c.action];
-  return [c.player_name, c.video_title, c.label || 'Séquence', fmtT(c.start_sec), c.minute_match != null && `${c.minute_match}'`, A?.one,
+  return [c.player_name, c.video_title, c.label || 'Séquence', fmtT(c.start_sec), c.minute_match != null ? `${c.minute_match}'` : c.minute_label, A?.one,
     A && c.resultat && anLabel(A.res, c.resultat), ...c.tags.map(t => `#${t}`)]
     .filter(Boolean).join(' · ');
 }
@@ -106,8 +106,10 @@ function anRenderFilters() {
   const any = Object.values(AN.f).some(f => Object.keys(f).length);
   // Analyse d'un match : un menu « Joueur » en plus (player_id de chaque clip).
   const who = AN.players ? [anF('player_id', 'Joueur', AN.players.map(p => [String(p.id), playerFullName(p)]))] : [];
-  document.getElementById('anFilters').innerHTML = `<div class="an-sel-grid">${[...who, ...AN_GENERAL].map(d => anSelect('general', d)).join('')}${tagSel}
-    <button type="button" class="btn btn-sm an-reset" data-an="reset-all"${any ? '' : ' disabled'}>Réinitialiser</button></div>
+  document.getElementById('anFilters').innerHTML = `<div class="an-filters-row"><div class="an-sel-grid">${[...who, ...AN_GENERAL].map(d => anSelect('general', d)).join('')}${tagSel}</div>
+    <div class="an-sel-act"><button type="button" class="btn btn-sm an-reset" data-an="reset-all"${any ? '' : ' disabled'}>Tout réinitialiser</button>
+      ${AN.players ? '' : `<button type="button" class="btn btn-sm" data-an="pdf">Fiche PDF</button>
+      <a class="btn btn-sm" href="analyse-comparaison?a=${AN.player.id}">Comparer</a>`}</div></div>
     <div class="an-filters-foot">${chips}</div>`;
 }
 
@@ -161,33 +163,57 @@ function anSpaceHtml(space) {
 
 /* ---------- Synthèse : les seuls tableaux détaillés de la page ---------- */
 
-/* Tableaux de l'onglet ouvert, filtres actifs compris : un par champ codé de l'action. */
-function anSynth() {
-  const lignes = AN.synth === 'lignes', action = lignes ? 'passe' : AN.synth, A = AN_ACTIONS[action], list = anActionClips(AN.clips, AN.f, action);
+/* Tableaux de l'onglet ouvert, filtres actifs compris : un par champ codé de l'action.
+   Filtres croisés : cliquer une ligne (ou la colonne d'un résultat) la filtre pour toute la page.
+   Chaque tableau compte la liste filtrée par tout SAUF son propre champ : ses autres lignes restent
+   visibles, celle choisie est marquée (comme les zones du terrain, anHitStats). */
+function anSynth(synth = AN.synth) {
+  const lignes = synth === 'lignes', action = lignes ? 'passe' : synth, A = AN_ACTIONS[action], list = anActionClips(AN.clips, AN.f, action);
   const defs = [...A.filters, ...(A.more || [])].filter(d => (lignes ? d.key === 'lignes' : d.key !== 'resultat'));
-  return { A, list, sets: defs.map(d => ({ title: d.label, rows: anBreakdown(list, d.key, d.values) })) };
+  const sets = defs.map(d => {
+    const base = anActionClips(AN.clips, { ...AN.f, [action]: { ...AN.f[action], [d.key]: [] } }, action), on = AN.f[action][d.key] || [];
+    return { key: d.key, title: d.label, total: base.length, rows: anBreakdown(base, d.key, d.values).map(r => ({ ...r, on: on.includes(r.value) })) };
+  });
+  return { A, action, list, sets };
 }
 
-function anTableHtml(s, A, total) {
-  const pct = A.res.some(([v]) => v === 'ok');
-  const body = s.rows.map(r => `<tr><th scope="row">${esc(r.label)}</th>${A.res.map(([v]) => `<td>${r[v] ?? 0}</td>`).join('')}<td>${r.total}</td>
-    <td>${total ? anPct(Math.round((r.total / total) * 1000) / 10) : '–'}</td>${pct ? `<td><span class="an-pct is-${anTone(r.pct)}">${anPct(r.pct)}</span></td>` : ''}</tr>`).join('');
+/* Une valeur cliquable : l'ajoute aux filtres de l'action, ou l'en retire. */
+const anSynthBtn = (action, key, value, label, on) => `<button type="button" class="an-th${on ? ' is-on' : ''}" data-an="toggle" data-src="synth"
+  data-level="${action}" data-key="${key}" data-value="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
+
+function anTableHtml(s, A, action) {
+  const pct = A.res.some(([v]) => v === 'ok'), res = AN.f[action].resultat || [];
+  const body = s.rows.map(r => `<tr${r.on ? ' class="is-on"' : ''}><th scope="row">${r.value === '' ? esc(r.label) : anSynthBtn(action, s.key, r.value, r.label, r.on)}</th>
+    ${A.res.map(([v]) => `<td>${r[v] ?? 0}</td>`).join('')}<td>${r.total}</td>
+    <td>${s.total ? anPct(Math.round((r.total / s.total) * 1000) / 10) : '–'}</td>${pct ? `<td><span class="an-pct is-${anTone(r.pct)}">${anPct(r.pct)}</span></td>` : ''}</tr>`).join('');
   return `<table class="an-table"><caption>${esc(s.title)}</caption><thead><tr><th scope="col"><span class="sr-only">Valeur</span></th>
-    ${A.res.map(([, l]) => `<th scope="col">${esc(l)}s</th>`).join('')}<th scope="col">Total</th><th scope="col">Part</th>${pct ? '<th scope="col">Réussite</th>' : ''}</tr></thead>
+    ${A.res.map(([v, l]) => `<th scope="col">${anSynthBtn(action, 'resultat', v, `${l}s`, res.includes(v))}</th>`).join('')}<th scope="col">Total</th><th scope="col">Part</th>${pct ? '<th scope="col">Réussite</th>' : ''}</tr></thead>
     <tbody>${body}</tbody></table>`;
 }
 
+/* Filtres posés sur l'action (tableaux, terrain ou menus) : une puce chacun, à retirer d'un clic. */
+function anSynthChips(action) {
+  const A = AN_ACTIONS[action], defs = [...A.filters, ...(A.more || []), anF('tiers_arrivee', "Hauteur à l'arrivée", AN_TIERS)];
+  const chips = Object.entries(AN.f[action]).flatMap(([key, vals]) => vals.map(v => {
+    const d = defs.find(x => x.key === key), text = `${d?.label ?? key} : ${d ? anLabel(d.values, v) : v}`;
+    return `<button type="button" class="an-chip is-on" data-an="toggle" data-src="synth" data-level="${action}" data-key="${key}" data-value="${esc(v)}"
+      aria-label="Retirer le filtre ${esc(text)}">${esc(text)}<span class="arr arr-x" aria-hidden="true"></span></button>`;
+  }));
+  return `<div class="an-synth-chips">${chips.length ? `${chips.join('')}<button type="button" class="btn btn-sm btn-ghost" data-an="reset-action" data-value="${action}">Tout retirer</button>`
+    : '<span class="an-note">Cliquez une ligne ou un résultat d’un tableau : toute la page ne compte plus qu’elle. Plusieurs clics se cumulent.</span>'}</div>`;
+}
+
 function anSynthHtml() {
-  const { A, list, sets } = anSynth(), n = anCount(list);
+  const { A, action, list, sets } = anSynth(), n = anCount(list);
   const note = AN.synth !== 'lignes' ? '' : `<p class="an-note">Passe réussie : ligne franchie. Passe ratée : simple tentative.
     Une passe vers la Zone 2 (Carré) vise la ligne médiane, sauf si le codage dit autre chose.</p>`;
   return `<section class="card an-synth" aria-labelledby="an-h-synth">
     <header class="an-space-h"><h2 class="as-h3" id="an-h-synth">SYNTHÈSE ET TABLEAUX STATISTIQUES</h2>
-      <button type="button" class="btn btn-sm" data-an="export">Exporter</button></header>
+      <button type="button" class="btn btn-sm" data-an="export">Exporter en CSV</button></header>
     ${anTabsHtml('synth', '', AN_SYNTH, AN.synth, 'Tableaux par catégorie')}
-    <p class="an-synth-sum"><span>Total ${esc(A.label.toLowerCase())}</span><strong>${n.total}</strong>
-      ${A.res.some(([v]) => v === 'ok') ? `<span>Réussite</span><span class="an-pct is-${anTone(n.pct)}">${anPct(n.pct)}</span>` : ''}</p>${note}
-    <div class="an-tables">${sets.map(s => anTableHtml(s, A, n.total)).join('')}</div></section>`;
+    <div class="an-synth-sum"><span>Total ${esc(A.label.toLowerCase())}</span><strong>${n.total}</strong>
+      ${A.res.some(([v]) => v === 'ok') ? `<span>Réussite</span><span class="an-pct is-${anTone(n.pct)}">${anPct(n.pct)}</span>` : ''}${anSynthChips(action)}</div>${note}
+    <div class="an-tables">${sets.map(s => anTableHtml(s, A, action)).join('')}</div></section>`;
 }
 
 /* Export de l'onglet ouvert : CSV « ; » avec BOM (s'ouvre tel quel dans Excel en français). */
@@ -230,6 +256,8 @@ function anClick(e) {
   else if (an === 'untag') anToggle(AN.f, 'general', 'tags', value);
   else if (an === 'reset-space') { for (const a in AN_ACTIONS) if (AN_ACTIONS[a].space === space) AN.f[a] = {}; }
   else if (an === 'reset-all') AN.f = anEmptyFilters();
+  else if (an === 'reset-action') AN.f[value] = {};
+  else if (an === 'pdf') return anPdf(b);   // analyse-pdf.js
   else if (an === 'play') return anPlay(space);
   else if (an === 'export') return anExport();
   else return;

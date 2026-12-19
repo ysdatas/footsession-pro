@@ -47,6 +47,7 @@ const AN_GENERAL = [
    filters : ses menus déroulants ; more : champs codés et mis en tableau, sans menu ;
    xy2 : l'action a un point d'arrivée ; noPress : pas de pressing (une récupération
    n'est ni « sous pression » ni « sans pression », lmfc_v95.sql).
+   Duels : pas de zone (critère offensif), la hauteur du terrain seule.
    Centre : origine dans le jeu ou sur CPA (corner, coup franc) ; un corner et son côté
    posent le point au poteau de corner (anCornerPoint). */
 const AN_ACTIONS = {
@@ -68,12 +69,11 @@ const AN_ACTIONS = {
   duel_sol: { space: 'sans', label: 'Duels terrestres', one: 'Duel terrestre', res: AN_DUEL_RES, filters: [
     anF('categorie', 'Type de duel', [['interception', 'Interception'], ['marquage', 'Marquage'], ['couverture', 'Couverture'],
       ['anticipation', 'Anticipation'], ['1c1', '1c1'], ['retour_defensif', 'Retour défensif']]),
-    anF('resultat', 'Résultat', AN_DUEL_RES), anF('zone_depart', 'Lieu du duel', AN_ZONES), AN_HAUTEUR] },
+    anF('resultat', 'Résultat', AN_DUEL_RES), AN_HAUTEUR] },
   duel_air: { space: 'sans', label: 'Duels aériens', one: 'Duel aérien', res: AN_DUEL_RES, filters: [
     anF('categorie', 'Contexte', [['cpa', 'CPA'], ['relance_adverse', 'Relance adverse'], ['degagement', 'Dégagement'], ['gestion_profondeur', 'Gestion de la profondeur']]),
     anF('intervention', "Type d'intervention", [['marquage', 'Marquage'], ['couverture', 'Couverture'], ['anticipation', 'Anticipation'], ['interception', 'Interception']]),
-    anF('resultat', 'Résultat', AN_DUEL_RES), AN_HAUTEUR],
-    more: [anF('zone_depart', 'Lieu du duel', AN_ZONES)] },
+    anF('resultat', 'Résultat', AN_DUEL_RES), AN_HAUTEUR] },
   perte: { space: 'ballon', label: 'Pertes de balle', one: 'Perte de balle', res: [], filters: [
     anF('categorie', 'Type de perte', [['passe', 'Passe interceptée'], ['conduite', 'Conduite / dribble'], ['controle', 'Contrôle manqué'], ['duel', 'Duel perdu']]),
     anF('zone_depart', 'Lieu de la perte', AN_ZONES), AN_HAUTEUR] },
@@ -136,6 +136,7 @@ function anValue(clip, key) {
   if (key in AN_TIER_X) return anTier(clip[AN_TIER_X[key]]) ?? clip[key];
   if (key === 'lignes') return clip.lignes ?? (clip.action === 'passe' && clip.zone_arrivee === 'carre' ? 'mediane' : null);
   if (key === 'categorie' && clip.action === 'tir') return clip.categorie ?? anShotZone(clip.x1, clip.y1);
+  if (key === 'periode') return clip.periode ?? clip.periode_auto ?? null;   // sinon celle du chrono de la vidéo (analyse-metrics.js)
   return clip[key];
 }
 

@@ -124,6 +124,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
             <span class="vw-spacer"></span>
             ${readOnly ? '' : `<button class="vw-ctl" type="button" data-act="undo" aria-label="Annuler la dernière opération" title="Annuler" disabled>${vwIc('undo')}</button>
             <button class="vw-ctl" type="button" data-act="redo" aria-label="Rétablir" title="Rétablir" disabled>${vwIc('redo')}</button>`}
+            ${video?.chrono && typeof vsToggleButton === 'function' ? vsToggleButton('vw-ctl vw-rate') : ''}
             <button class="vw-ctl vw-rate" type="button" data-act="rate" title="Ralenti">1×</button>
             <button class="vw-ctl" type="button" data-act="fullscreen" aria-label="Plein écran" title="Plein écran">${vwIc('full')}</button>
             ${readOnly
@@ -151,6 +152,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
   const $w = (sel) => root.querySelector(sel);
   const shell = root.firstElementChild;
   const vid = $w('video');
+  if (video?.chrono && typeof vsMount === 'function') vsMount($w('.vw-stage'), vid, () => video.chrono);   // bandeau de score (video-score.js)
   let annot = null, sender = null;
   const ink = createInk(vid, $w('.vw-ink'), {
     onText: (p, kind) => annot?.askText(p, kind),

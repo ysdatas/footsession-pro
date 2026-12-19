@@ -179,6 +179,7 @@ function anTlClick(e) {
   else if (act === 'in' || act === 'out') return anTlMark(act);
   else if (act === 'create') return anTlCreate();
   else if (act === 'import') return scPick();   // analyse-import.js
+  else if (act === 'chrono') return anChronoOpen();   // analyse-chrono.js
   else if (act === 'undo') return anTlUndo();
   else if (act === 'clear') { tl.sel.clear(); anTlSel(); return anTlFollowSel(); }
   else if (act === 'describe') return anOpenBulk(ids);
@@ -265,6 +266,18 @@ function anTlDown(e) {
   track.addEventListener('pointerup', up, { once: true });
 }
 
+/* Tab : la séquence suivante, lue et ouverte au codage. Maj + Tab : retour au début de la séquence en
+   cours si la lecture y est entrée de plus d'une seconde, sinon la précédente. Sans séquence en cours :
+   celle qui suit (ou précède) la tête de lecture. La lecture continue si elle était en marche. */
+function anTlSeq(d) {
+  const tl = AN.tl, items = anTlPlaced().sort((a, b) => a.at - b.at || a.c.id - b.c.id), playing = !anVid().paused, t = anTlTime();
+  const i = items.findIndex(m => m.c.id === tl.cur), cur = items[i]?.c;
+  if (d < 0 && cur && tl.loaded === cur.video_id && t != null && t - cur.start_sec > 1) return anTlPick(cur.id, false, playing);
+  const at = tl.mode === 'video' ? t ?? 0 : 0;
+  const j = i >= 0 ? i + d : d > 0 ? items.findIndex(m => m.at >= at) : items.findLastIndex(m => m.at < at);
+  if (items[j]) anTlPick(items[j].c.id, false, playing);
+}
+
 function anTlKey(e) {
   const tl = AN.tl, vid = anVid(), mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), onButton = !!e.target.closest?.('button');
   const dock = document.getElementById('anDock'), focus = document.activeElement;
@@ -278,6 +291,7 @@ function anTlKey(e) {
   else if (k === 'i' && tl.mode === 'video') anTlMark('in');
   else if (k === 'o' && tl.mode === 'video') anTlMark('out');
   else if (k === 'enter' && !onButton && tl.mode === 'video') anTlCreate();
+  else if (k === 'tab') anTlSeq(e.shiftKey ? -1 : 1);
   else if (e.target === vid || anTlTime() == null) return;   // le lecteur gère lui-même Espace et les flèches
   else if (k === ' ' && !onButton) { if (vid.paused) vid.play(); else vid.pause(); }
   else if (k === 'arrowleft' || k === 'arrowright') vid.currentTime += (k === 'arrowleft' ? -1 : 1) * (e.shiftKey ? 10 : 2);
