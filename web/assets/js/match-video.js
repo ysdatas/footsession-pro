@@ -99,7 +99,7 @@ async function mvUpload(file) {
   const m = MV.match, sheet = mvSheet(), prog = document.getElementById('mvProg');
   if (!file.type.startsWith('video/')) return toast('Choisissez un fichier vidéo.', 'error');
   if (file.size > VIDEO_MAX_BYTES) return toast(`Vidéo trop lourde : ${VIDEO_MAX_BYTES / 1024 ** 3} Go au plus.`, 'error');
-  if (!sheet.length) return toast('Ajoutez d’abord les joueurs du match (et enregistrez) : ce sont eux qui reçoivent la vidéo.', 'error');
+  if (!sheet.length) return toast('Ajoutez d’abord les joueurs du match : ce sont eux qui reçoivent la vidéo.', 'error');
   const owner = sheet.find(pid => m.team_id && playerInTeam(playerOf(pid) || {}, m.team_id)) ?? sheet[0];
   const path = `r2/${myProfile.club_id}/${owner}/${Date.now()}.${mvExt(file.name)}`, thumbP = fileThumb(file);
   MV.busy = true;

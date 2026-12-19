@@ -68,6 +68,17 @@
 .mt-h { margin: 18px 0 10px; }
 .mt-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
 .mt-spacer { flex: 1; }
+/* Pied de la fenêtre : l'enregistrement, le PDF et « Fermer » restent en vue sur une fiche longue. */
+.mt-modal > .modal-actions { position: sticky; bottom: calc(-1 * max(16px, env(safe-area-inset-bottom))); z-index: 5; align-items: center;
+  margin: 24px -20px -20px; padding: 12px 20px max(12px, env(safe-area-inset-bottom));
+  border-radius: 0 0 16px 16px; background: var(--bg-card); }
+/* Indicateur d'enregistrement (match-autosave.js) : celui des séances (session.css), dans le pied au lieu de flotter. */
+.mt-save { position: static; padding: 8px 10px; border-color: transparent; background: none; box-shadow: none; text-align: left; }
+@media (max-width: 560px) {
+  .mt-modal > .modal-actions { margin: 24px -16px -20px; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); }
+  .mt-modal > .modal-actions .mt-save { order: -1; flex: 1 0 100%; padding: 2px 0; }
+  .mt-modal > .modal-actions .mt-spacer { display: none; }
+}
 /* Grand écran : colonnes de largeur fixe (sauf nom et commentaire), donc alignées d'une ligne à l'autre et sous l'en-tête ;
    le nom a deux fois la place du commentaire. Les unités (min, buts…) passent dans l'en-tête, gardées pour les lecteurs d'écran. */
 .mp-list { --mp-notes: 116px; --mp-cols: minmax(160px, 2fr) 124px repeat(4, 46px) 40px var(--mp-notes) minmax(110px, 1fr) 28px;

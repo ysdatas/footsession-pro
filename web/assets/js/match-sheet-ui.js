@@ -4,7 +4,7 @@
    match » d'epreuves.fff.fr → aperçu (score, joueurs reconnus, à
    confirmer, à choisir, non reconnus ; statut, buts, cartons, minutes) →
    le staff corrige les associations → « Préremplir la fiche ».
-   Rien n'est enregistré avant « Enregistrer » ; les valeurs lues sont
+   « Préremplir » enregistre (match-autosave.js) ; les valeurs lues sont
    gardées dans ext_data (lmfc_v33.sql) : une correction à la main
    s'affiche « FFF · modifié » (mpSrcHtml). Une valeur absente de la feuille ne remplace
    rien de ce que le staff a déjà saisi. Un joueur sans fiche (un pro qui
@@ -106,7 +106,7 @@ function sheetApply() {
   }
   renderRows();
   closeModal('sheetModal');
-  toast(`${n} joueur${n > 1 ? 's' : ''} prérempli${n > 1 ? 's' : ''} : vérifiez, puis « Enregistrer ».`, 'success');
+  toast(`${n} joueur${n > 1 ? 's' : ''} prérempli${n > 1 ? 's' : ''} : vérifiez la fiche, elle s’enregistre seule.`, 'success');
 }
 
 /* Badge d'une ligne du match (renderRows, matchs-page.js), sur une ligne : « FFF » = lue sur la feuille ;

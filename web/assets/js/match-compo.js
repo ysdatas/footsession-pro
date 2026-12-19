@@ -92,7 +92,7 @@ async function mcLoadSeqs(id) {
   mcRender();
 }
 
-/* Valeurs envoyées par saveMatch : rien sans lmfc_v94.sql tant que le staff ne choisit pas de système. */
+/* Valeurs enregistrées avec le match (matchRow, mSavePlayers) : rien sans lmfc_v94.sql tant que le staff ne choisit pas de système. */
 const mcUsed = () => !!editing.systeme || 'systeme' in (editing.orig || {});
 const mcMatchValue = () => (mcUsed() ? { systeme: editing.systeme || null } : {});
 const mcRowValue = (r) => (mcUsed() ? { poste: editing.systeme && r.statut === 'titulaire' ? r.poste ?? null : null } : {});

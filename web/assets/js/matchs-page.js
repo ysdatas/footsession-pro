@@ -15,7 +15,7 @@ let myProfile = null;
 let CAN_EDIT_MATCH = false;
 let matches = [];        // matchs de l'équipe choisie, du plus récent au plus ancien
 let clubPlayers = [];    // tout l'effectif du club (noms, recherche)
-let editing = null;      // match ouvert : { id, rows: Map(player_id → ligne), removed: Set }
+let editing = null;      // match ouvert : { id, orig, rows: Map(player_id → ligne), extras, save (match-autosave.js) }
 let comp = null;         // compétition choisie (clé mhCompKey, '' = non renseignée, 'dup' = doublons) ; null = toutes
 let dups = new Map();    // id → matchs du club à la même date contre le même adversaire (mhDuplicates)
 let allMatches = [];     // tous les matchs lisibles du club : doublons, et comparaison avant d'enregistrer
@@ -301,7 +301,8 @@ function canEditMatch(m) {
   return m.team_id ? mine.includes(m.team_id) : !(window.CLUB_TEAMS || []).length;
 }
 async function openMatch(m) {
-  editing = { id: m?.id || null, orig: m || null, rows: new Map(), removed: new Set(), editable: canEditMatch(m),
+  if (mSavePending()) await mSaveFlush(true);   // le match quitté finit de s'enregistrer (match-autosave.js)
+  editing = { id: m?.id || null, orig: m || null, rows: new Map(), editable: canEditMatch(m),
     extras: [...(m?.hors_plateforme || [])], hadExtras: !!m?.hors_plateforme?.length };   // hors plateforme (lmfc_v37.sql)
   const set = (id, v) => { document.getElementById(id).value = v ?? ''; };
   set('m-adv', m?.adversaire); set('m-date', m?.date_match || todayIso());
@@ -326,11 +327,14 @@ async function openMatch(m) {
   document.getElementById('matchModalTitle').textContent = !m ? 'Nouveau match' : editing.editable ? 'Modifier le match' : `${m.adversaire} – ${fmtDateFr(m.date_match)}`;
   // Lecture seule (préparateur, match d'une autre équipe) : tout se lit, rien ne s'enregistre.
   document.querySelectorAll('#matchModal input, #matchModal select, #matchModal textarea').forEach(f => { f.disabled = !editing.editable; });
-  ['mpTools', 'm-save'].forEach(id => document.getElementById(id).classList.toggle('hidden', !editing.editable));
+  document.getElementById('mpTools').classList.toggle('hidden', !editing.editable);
   document.getElementById('m-delete').classList.toggle('hidden', !(m && editing.editable));
-  document.getElementById('m-cancel').textContent = editing.editable ? 'Annuler' : 'Fermer';
   document.getElementById('mpList').innerHTML = m ? '<p class="text-muted">Chargement…</p>' : '';
   mcOpen(m);   // composition sur le terrain (match-compo.js, lmfc_v94.sql)
+  maFill(m);   // accès des joueurs (match-access.js, lmfc_v76.sql)
+  mRemindShow(m);
+  mSaveStart(twins);   // tout changement à partir d'ici s'enregistre seul (match-autosave.js)
+  const ed = editing;
   renderFeedback(null);
   openModal('matchModal');
   if (m) {
@@ -338,25 +342,26 @@ async function openMatch(m) {
       sb.from('match_players').select('*').eq('match_id', m.id),
       sb.from('match_feedback').select('player_id, individuel, collectif, updated_at').eq('match_id', m.id),
     ]);
-    if (error) { console.error('Joueurs du match illisibles', error); toast(error.message, 'error'); }
+    if (editing !== ed) return;   // un autre match a été ouvert entre-temps
+    // Sans la feuille lue, rien ne s'écrit : une ligne rajoutée effacerait celle de la base.
+    if (error) { console.error('Joueurs du match illisibles', error); closeModal('matchModal'); return toast(`Joueurs du match illisibles, rouvrez-le : ${error.message}`, 'error'); }
     (data || []).forEach(r => editing.rows.set(r.player_id, r));
     renderFeedback(fb);
   }
   renderRows();
+  if (MA.ready) maDraw();   // les joueurs de la feuille, à cocher
   mvShow(m);   // vidéo du match et import Sportscode (match-video.js)
-  maFill(m);   // accès des joueurs (match-access.js, lmfc_v76.sql)
-  editing.snap = matchSnapshot();
-  // Relances (lmfc_v59.sql) : match enregistré, déjà joué, staff qui relance.
+  if (editing.editable) mSaveReady();
+}
+/* Relances (lmfc_v59.sql) : match enregistré, déjà joué, staff qui relance. */
+function mRemindShow(m) {
   document.getElementById('mRemind').classList.toggle('hidden', !(m?.id && m.date_match <= todayIso()
-    && ['admin', 'coach', 'prepa', 'analyste'].includes(myProfile.role)));   // fiche d'un joueur ouverte depuis ce match : rien de non enregistré ne doit se perdre
+    && ['admin', 'coach', 'prepa', 'analyste'].includes(myProfile.role)));
 }
 
 /* Lien vers la fiche d'un joueur depuis le match (lot 2.4) : sa fiche propose « Retour au match ».
-   Match modifié et pas encore enregistré : la fiche s'ouvre dans un nouvel onglet, rien ne se perd. */
+   Ce qui est en cours s'enregistre avant de partir (match-autosave.js). */
 const matchBack = () => (editing?.id ? `matchs?id=${editing.id}` : 'matchs');
-const matchSnapshot = () => JSON.stringify([
-  [...document.querySelectorAll('#matchModal input:not([type="search"]), #matchModal select, #matchModal textarea')].map(f => (f.type === 'checkbox' ? f.checked : f.value)),
-  [...editing.rows.values()], editing.extras, [...editing.removed]]);
 /* Relancer (remind-ui.js) : les joueurs de la feuille et de l'équipe ; la base garde ceux qui doivent encore répondre. */
 document.getElementById('mRemind').addEventListener('click', (e) => {
   const b = e.target.closest('[data-remind]');
@@ -364,13 +369,6 @@ document.getElementById('mRemind').addEventListener('click', (e) => {
   const team = Number(val('m-team')) || null, ids = new Set([...editing.rows.keys(), ...clubPlayers.filter(p => team && playerInTeam(p, team)).map(p => p.id)]);
   openRemindDialog({ kind: b.dataset.remind, id: editing.id, label: `${val('m-adv')} – ${fmtDateFr(val('m-date'))}`,
     players: [...ids].map(id => ({ id, name: playerName(playerOf(id)) })) });
-});
-document.getElementById('matchModal').addEventListener('click', (e) => {
-  const a = e.target.closest('a.player-link');
-  if (!a || e.metaKey || e.ctrlKey || !editing || editing.snap === matchSnapshot()) return;
-  e.preventDefault();
-  window.open(a.href, '_blank', 'noopener');
-  toast('Le match a des modifications non enregistrées : la fiche s’ouvre dans un nouvel onglet.', 'info');
 });
 
 /* Avis des joueurs (lmfc_v36.sql), en lecture : ceux que la base laisse voir (joueurs suivis). */
@@ -426,11 +424,11 @@ function renderRows() {
         <button class="att-remove" type="button" data-remove-extra="${i}" aria-label="Retirer ${escapeHtml(x.nom)} du match" title="Retirer du match">✕</button>` : ''}
     </div>`).join(''));
   mcRender();   // le terrain suit la liste (match-compo.js)
+  mSaveTouch();   // joueurs ajoutés, retirés, déplacés, feuille collée
 }
 
 function addRow(id) {
   if (editing.rows.has(id)) return;
-  editing.removed.delete(id);
   editing.rows.set(id, { player_id: id, statut: null, minutes: null, buts: null, passes: null, note: null, commentaire: '' });
 }
 
@@ -447,7 +445,7 @@ async function extraToFiche(i) {
     cartons_jaunes: x.cartons_jaunes ?? null, carton_rouge: x.carton_rouge ?? null });
   editing.extras.splice(i, 1);
   renderRows();
-  toast('Ligne reprise sur sa fiche : enregistrez le match.', 'success');
+  toast('Ligne reprise sur sa fiche : ce match compte dans ses statistiques.', 'success');
 }
 
 function candidates(query) {
@@ -482,7 +480,6 @@ function initEditor() {
       b.parentElement.querySelectorAll('[data-note]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.note === r.note)));
     } else if (e.target.closest('[data-remove]')) {
       editing.rows.delete(r.player_id);
-      editing.removed.add(r.player_id);
       renderRows();
     }
   });
@@ -520,7 +517,6 @@ function initEditor() {
     renderResults();
     renderRows();
   });
-  document.getElementById('m-save').addEventListener('click', saveMatch);
   document.getElementById('m-delete').addEventListener('click', deleteMatch);
   document.getElementById('m-dup').addEventListener('click', async (e) => {
     // Garder les deux : l'alerte se retire pour cette fois ; elle reviendra.
@@ -530,6 +526,7 @@ function initEditor() {
     if (distinct) {
       distinct.disabled = true;
       try {
+        if (!await mSaveFlush(true)) throw new Error('Le match n’est pas enregistré : regardez le bas de la fenêtre.');
         await markNotDuplicate(editing.id, [Number(distinct.dataset.dupDistinct)]);   // match-merge.js
         toast('Noté : ce ne sont pas des doublons. L’alerte ne reviendra plus.', 'success');
         await loadMatches();
@@ -539,9 +536,10 @@ function initEditor() {
       return;
     }
     const b = e.target.closest('[data-merge]');
-    if (!b || !await confirmDialog('Réunir l’autre match dans celui-ci ?\n\nSes joueurs absents d’ici y sont ajoutés ; pour ceux présents dans les deux, les cases vides d’ici sont complétées, comme le score ou la compétition. Puis l’autre match est supprimé (corbeille). Les modifications non enregistrées de cette fenêtre sont perdues.')) return;
+    if (!b || !await confirmDialog('Réunir l’autre match dans celui-ci ?\n\nSes joueurs absents d’ici y sont ajoutés ; pour ceux présents dans les deux, les cases vides d’ici sont complétées, comme le score ou la compétition. Puis l’autre match est supprimé (corbeille).')) return;
     b.disabled = true;
     try {
+      if (!await mSaveFlush(true)) throw new Error('Le match n’est pas enregistré : regardez le bas de la fenêtre.');
       const r = await mergeMatches(editing.id, Number(b.dataset.merge));
       toast(`Matchs réunis : ${r.added} joueur${r.added > 1 ? 's' : ''} ajouté${r.added > 1 ? 's' : ''}, ${r.completed} ligne${r.completed > 1 ? 's' : ''} complétée${r.completed > 1 ? 's' : ''}.`, 'success');
       await loadMatches();
@@ -556,12 +554,11 @@ function initEditor() {
   });
 }
 
-async function saveMatch() {
-  const adversaire = val('m-adv'), date_match = val('m-date');
-  if (!adversaire || !date_match) return toast('Adversaire et date sont obligatoires.', 'error');
+/* Le match tel qu'il est dans la fenêtre, une clé par colonne : match-autosave.js envoie ce qui a changé. */
+function matchRow() {
   const score = (id) => (val(id) === '' ? null : Math.max(0, Math.round(Number(val(id)))));
   const row = {
-    adversaire, date_match, heure: val('m-heure') || null, stade: val('m-stade') || null,
+    adversaire: val('m-adv'), date_match: val('m-date'), heure: val('m-heure') || null, stade: val('m-stade') || null,
     competition: val('m-comp') || null, lieu: val('m-lieu') || null,
     score_pour: score('m-pour'), score_contre: score('m-contre'), infos: val('m-infos') || null,
     commentaire: val('m-comment') || null, a_retenir: val('m-retenir') || null,
@@ -570,69 +567,16 @@ async function saveMatch() {
   };
   if (!document.getElementById('m-team-field').classList.contains('hidden')) row.team_id = Number(val('m-team')) || null;
   if (editing.extras.length || editing.hadExtras) row.hors_plateforme = editing.extras;   // envoyé s'il sert (lmfc_v37.sql)
-  // Doublon possible (nouveau match, ou date, adversaire, équipe, compétition changés) : comparer et choisir avant d'enregistrer.
-  const o = editing.orig, team = 'team_id' in row ? row.team_id : o?.team_id ?? null;
-  let distinctFrom = [];
-  if (!o || ['date_match', 'adversaire', 'competition'].some(k => (row[k] || null) !== (o[k] || null)) || team !== (o.team_id ?? null)) {
-    const twins = mhTwins({ ...row, id: editing.id, team_id: team }, allMatches, dupOpts());
-    if (twins.length) {
-      const choice = await dupDialog({ ...row, team_id: team }, twins);   // match-merge.js
-      if (!choice) return;
-      if (choice === 'open') {
-        const { data } = await sb.from('matches').select('*').eq('id', twins[0].id).single();
-        return data ? openMatch(data) : toast('Match introuvable.', 'error');
-      }
-      if (choice === 'distinct') distinctFrom = twins.map(t => t.id);
-    }
-  }
-  const btn = document.getElementById('m-save');
-  btn.disabled = true;
-  try {
-    let id = editing.id;
-    if (id) {
-      // .select : une modification refusée par la base ne renvoie aucune ligne, sans erreur.
-      const { data, error } = await sb.from('matches').update(row).eq('id', id).select('id');
-      if (error) throw error;
-      if (!data?.length) throw new Error('Modification refusée : droits insuffisants.');
-    } else {
-      const { data, error } = await sb.from('matches').insert({ ...row, club_id: myProfile.club_id }).select('id').single();
-      if (error) throw error;
-      id = editing.id = data.id;
-    }
-    if (editing.removed.size) {
-      const { error } = await sb.from('match_players').delete().eq('match_id', id).in('player_id', [...editing.removed]);
-      if (error) throw error;
-      editing.removed.clear();
-    }
-    // Cartons et feuille de match (lmfc_v33.sql) : envoyés seulement s'ils servent, la fiche reste utilisable sans la migration.
-    const v33 = [...editing.rows.values()].some(r => r.cartons_jaunes != null || r.carton_rouge || r.ext_data);
-    const rows = [...editing.rows.values()].map(r => ({
-      club_id: myProfile.club_id, match_id: id, player_id: r.player_id, statut: r.statut || null,
-      minutes: r.minutes ?? null, buts: r.buts ?? null, passes: r.passes ?? null, note: r.note || null,
-      commentaire: (r.commentaire || '').trim() || null,
-      ...(v33 ? { cartons_jaunes: r.cartons_jaunes ?? null, carton_rouge: r.carton_rouge ?? null, ext_data: r.ext_data ?? null } : {}),
-      ...mcRowValue(r),   // case du terrain (lmfc_v94.sql)
-    }));
-    if (rows.length) {
-      const { error } = await sb.from('match_players').upsert(rows, { onConflict: 'match_id,player_id' });
-      if (error) throw error;
-    }
-    if (distinctFrom.length) await markNotDuplicate(id, distinctFrom).catch(e => toast(`Match enregistré, mais la décision « pas un doublon » ne l’est pas : ${e.message}`, 'error'));
-    closeModal('matchModal');
-    toast('Match enregistré', 'success');
-    await loadMatches();
-    renderSquad();
-  } catch (e) {
-    console.error('Match non enregistré', e);
-    toast(/hors_plateforme/.test(e.message || '') ? updateNeeded('lmfc_v37.sql')
-      : /'(systeme|poste)'|\.(systeme|poste)\b/.test(e.message || '') ? updateNeeded('lmfc_v94.sql') : e.message, 'error');
-  } finally { btn.disabled = false; }
+  return row;
 }
 
 async function deleteMatch() {
   if (!editing?.id || !await confirmDialog(`Supprimer ce match et ses joueurs ?${await trashNote()}`)) return;
+  editing.save.ready = false;   // plus rien à enregistrer sur ce match
+  if (MSAVE.running) await MSAVE.running;
   const { data, error } = await sb.from('matches').delete().eq('id', editing.id).select('id');
-  if (error || !data?.length) return toast(error?.message || 'Suppression refusée : droits insuffisants.', 'error');
+  if (error || !data?.length) { editing.save.ready = true; mSaveTouch(); return toast(error?.message || 'Suppression refusée : droits insuffisants.', 'error'); }
+  editing.save.changed = false;
   closeModal('matchModal');
   toast('Match supprimé', 'success');
   await loadMatches();

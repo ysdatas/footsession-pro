@@ -880,6 +880,16 @@ prénom/nom, et les valeurs numériques ne peuvent pas être prises pour un nom.
   (« Ajouter l'effectif » ou recherche dans le club ; statut, minutes, buts, passes, + / = / −,
   commentaire). Onglet **Par joueur** : totaux et frise de ses matchs. Tout le staff consulte,
   admin et coachs saisissent. Heure et stade (`lmfc_v27.sql`) ; `matchs.html?id=…` ouvre un match.
+  **Enregistrement automatique** (`match-autosave.js`, sans migration) : chaque changement part 0,8 s après le
+  dernier, l'état se lit en bas de la fenêtre (« Enregistré – 16:12 ») ; adversaire, date et compétition partent en
+  quittant le champ. Seules les colonnes et les joueurs modifiés sont envoyés : deux personnes sur le même match
+  n'écrasent pas ce que l'autre a saisi ailleurs. Un nouveau match est créé dès l'adversaire et la date saisis (une
+  seule fois, même si la réponse se perd). Coupure : nouvel essai seul ; refus de la base : la raison s'affiche.
+  Fermer la fenêtre ou suivre un lien termine l'enregistrement, ou demande avant d'abandonner.
+  Test : `tests/match-autosave.test.mjs`.
+  **Feuille en PDF** (`match-pdf.js`, `pdf-kit.js`) : score, titulaires et leur poste, composition sur le terrain,
+  remplaçants, non entrés, informations. Notes, commentaires et « À retenir » seulement si la case est cochée (le
+  document porte alors « interne au staff ») ; jamais les avis des joueurs. Test : `tests/match-pdf.test.mjs`.
   **Importer depuis la FFF** (`matchs-fff.js`, `fff-import.js`) : la FFF n'ouvre pas d'API aux clubs
   (vérifié en octobre 2026 : requêtes serveur refusées, feuilles de match fermées depuis 2024, API
   annoncée comme fermée prochainement). Le staff copie la page du club sur epreuves.fff.fr (tout
@@ -897,8 +907,8 @@ prénom/nom, et les valeurs numériques ne peuvent pas être prises pour un nom.
   `lmfc_v33.sql`) : la page « Le match » d'une rencontre jouée (epreuves.fff.fr) préremplit la fiche :
   score, titulaires, remplaçants entrés ou non, buts (seniors), cartons jaunes et rouges ; noms
   complets ou « PRÉNOM N. » (jeunes) rapprochés des fiches (reconnu / à confirmer / à choisir / non
-  reconnu) ; minutes calculées seulement si la durée du match est saisie. Rien n'est enregistré avant
-  « Enregistrer » ; les valeurs lues restent dans `ext_data` : une correction à la main s'affiche
+  reconnu) ; minutes calculées seulement si la durée du match est saisie. Rien ne change avant
+  « Préremplir la fiche » ; les valeurs lues restent dans `ext_data` : une correction à la main s'affiche
   « FFF · modifié ». Un joueur sans fiche (un pro qui descend) se garde par **« + Hors plateforme »** :
   il figure sur ce match seulement (`matches.hors_plateforme`, `lmfc_v37.sql` : nom, statut, minutes,
   buts, cartons, lus sur la feuille), sans fiche ni compte, dans aucune statistique de joueur ; réuni

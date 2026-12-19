@@ -6,7 +6,7 @@
      - Personne (défaut) ; les joueurs de l'équipe du match ; ceux de la
        feuille de match ; des joueurs choisis (cases à cocher : la feuille,
        l'équipe du match, puis ceux déjà choisis) ;
-     - enregistré avec le match (saveMatch : maValue) ; la base n'écrit que
+     - enregistré avec le match (matchRow : maValue) ; la base n'écrit que
        si le compte peut modifier le match (matches_write) ;
      - le joueur voit infos, score et sa vidéo du match ; jamais le
        commentaire général, « À retenir » ni les notes du staff (my_matches()).
@@ -27,7 +27,7 @@ async function maReady(m) {
   return MA.ready;
 }
 
-/* À l'ouverture d'un match (openMatch), avant la photo « rien de modifié » (matchSnapshot). */
+/* À l'ouverture d'un match (openMatch), avant que l'enregistrement automatique ne démarre (mSaveStart). */
 function maFill(m) {
   const box = document.getElementById('maBox'), sel = document.getElementById('m-acces');
   if (m && 'acces_joueurs' in m) MA.ready = true;   // un match lu avec la colonne : migration passée
@@ -42,7 +42,7 @@ function maFill(m) {
       if (!ok || !editing) return;
       maDraw();
       if (MV.match) mvDraw();
-      editing.snap = matchSnapshot();
+      mSaveBase(['acces_joueurs', 'acces_joueurs_ids']);   // réglage lu, pas une modification (match-autosave.js)
     });
   }
 }
@@ -81,7 +81,7 @@ function maPlayers() {
   return [];
 }
 
-/* Ce que saveMatch envoie : rien sans la migration. */
+/* Ce que la fiche enregistre : rien sans la migration. */
 function maValue() {
   if (MA.ready !== true) return {};
   const mode = document.getElementById('m-acces').value;

@@ -149,8 +149,10 @@
       <div class="modal-actions">
         <button class="btn btn-danger hidden" id="m-delete" type="button">Supprimer</button>
         <span class="mt-spacer"></span>
-        <button class="btn" type="button" data-close="matchModal" id="m-cancel">Annuler</button>
-        <button class="btn btn-primary" id="m-save" type="button">Enregistrer</button>
+        <!-- Enregistrement automatique (match-autosave.js) ; feuille de match en PDF (match-pdf.js) -->
+        <button class="save-status mt-save hidden" id="mSaveStatus" type="button" aria-live="polite"></button>
+        <button class="btn" id="mPdf" type="button">Feuille en PDF</button>
+        <button class="btn" type="button" data-close="matchModal" id="m-cancel">Fermer</button>
       </div>
     </div>
   </div>
@@ -180,12 +182,12 @@
     </div>
   </div>
 
-  <!-- Feuille de match collée (match-sheet-ui.js) : préremplit la fiche, rien n'est enregistré avant « Enregistrer » -->
+  <!-- Feuille de match collée (match-sheet-ui.js) : préremplit la fiche -->
   <div class="modal-backdrop" id="sheetModal">
     <div class="modal sheet-modal">
       <h2 class="as-h3">Feuille de match</h2>
       <p class="sheet-help">Sur epreuves.fff.fr, ouvrez la rencontre (onglet « Le match »), sélectionnez tout (Ctrl+A ou ⌘A), copiez, puis collez ici.
-        Rien n’est enregistré avant « Enregistrer » dans la fiche du match.</p>
+        Rien ne change dans la fiche avant « Préremplir la fiche ».</p>
       <div class="field"><label for="sheetText">Page du match copiée</label><textarea id="sheetText" rows="6"></textarea></div>
       <div class="sheet-bar">
         <div class="field"><label for="sheetDuree">Durée du match (min)</label><input id="sheetDuree" type="number" min="1" max="130" inputmode="numeric" placeholder="Ex : 90"></div>
@@ -227,5 +229,8 @@
   <script src="assets/js/analyse-import-ui.js"></script>
   <script src="assets/js/match-video.js"></script>
   <script src="assets/js/match-access.js"></script>
+  <script src="assets/js/match-autosave.js"></script>
+  <script src="assets/js/pdf-kit.js"></script>
+  <script src="assets/js/match-pdf.js"></script>
 </body>
 </html>
