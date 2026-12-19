@@ -13,7 +13,7 @@ function anDbError(context, err) {
   console.error(`Analyse : ${context}`, err);
   const msg = err?.message || '';
   if (['42P01', '42703', '42883', 'PGRST202', 'PGRST204', 'PGRST205'].includes(err?.code)) {
-    const file = /clip_analyse/i.test(msg) ? 'lmfc_v96.sql' : /origine|perte/i.test(msg) ? 'lmfc_v95.sql'
+    const file = /chrono/i.test(msg) ? 'lmfc_v97.sql' : /clip_analyse/i.test(msg) ? 'lmfc_v96.sql' : /origine|perte/i.test(msg) ? 'lmfc_v95.sql'
       : /staff_only|minute_match|sequence_descriptors|save_sequence_code|bulk_update_sequence_codes|undo_sequence_changes/i.test(msg) ? 'lmfc_v49.sql' : 'lmfc_v48.sql';
     return new Error(`La migration ${file} n’est pas passée dans Supabase, ou pas dans sa dernière version.`);
   }
@@ -31,7 +31,7 @@ async function anFetch(playerId) {
   ]);
   const err = v.error || s.error || c.error || d.error;
   if (err) throw anDbError('lecture impossible', err);
-  return { videos: v.data, clips: anMerge(v.data, s.data, c.data), descs: d.data };
+  return { videos: v.data, clips: anChronoClips(anMerge(v.data, s.data, c.data), v.data), descs: d.data };
 }
 
 /* Analyse d'un match (analyse-match-page.js, lmfc_v75.sql) : les vidéos du match, une ligne par joueur sur le même
@@ -55,7 +55,13 @@ async function anFetchMatch(matchId) {
     const own = byId.get(clip.video_id), pl = who.get(own.player_id);
     return { ...clip, own_video: own.id, video_id: canon.get(own.storage_path).id, player_id: own.player_id, player_name: pl ? playerFullName(pl) : '' };
   });
-  return { videos: [...canon.values()], clips, descs: d.data, players: p.data || [], allVideos: rows };
+  return { videos: [...canon.values()], clips: anChronoClips(clips, rows), descs: d.data, players: p.data || [], allVideos: rows };
+}
+
+/* Mi-temps et minute de chaque clip d'après le chrono de sa vidéo (lmfc_v97.sql, analyse-metrics.js). */
+function anChronoClips(clips, videos) {
+  const byId = new Map(videos.map(v => [v.id, v.chrono]));
+  return clips.map(c => ({ ...c, ...chClip(byId.get(c.own_video ?? c.video_id), c) }));
 }
 
 async function anRpc(context, fn, args) {
@@ -70,6 +76,8 @@ async function anRpc(context, fn, args) {
 function anCodePayload(draft) {
   const keep = anFields(draft.action), code = { tags: draft.tags ?? [] };
   for (const k of AN_CODE_FIELDS) if (k !== 'tags') code[k] = keep.includes(k) ? draft[k] ?? null : null;
+  // Point placé : la hauteur enregistrée est celle du point, jamais une autre.
+  for (const [k, x] of Object.entries(AN_TIER_X)) if (keep.includes(k) && code[x] != null) code[k] = anTier(code[x]);
   return code;
 }
 function anSaveCode(clip, draft) {
@@ -132,6 +140,9 @@ async function anSaveVideo(videoId, patch) {
   if (error) throw anDbError(`vidéo ${videoId} non modifiée`, error);
   if (!data?.length) throw new Error('Modification refusée : vous n’avez pas le droit de modifier cette vidéo.');
 }
+
+/* Chrono du match (repères de mi-temps, buts, noms du bandeau) : écrit sur toutes les lignes du même fichier. */
+function anSaveChrono(videoId, chrono) { return anRpc(`chrono de la vidéo ${videoId} refusé`, 'set_video_chrono', { p_video_id: videoId, p_chrono: chrono }); }
 
 /* Renomme un tag partout (nouveau nom vide : le supprime). Rend le nombre de clips changés. */
 async function anRenameTag(oldTag, newTag) {

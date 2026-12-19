@@ -104,6 +104,26 @@ assert.deepEqual(space('ballon'), [11], 'tiers codé');
 set('passe', 'tiers_depart', null);
 assert.deepEqual(['anTier(null)', 'anTier(0)', 'anTier(33.3)', 'anTier(33.4)', 'anTier(66.6)', 'anTier(66.7)', 'anTier(100)'].map(run),
   [null, 3, 3, 2, 2, 1, 1], 'notre but à x = 100 : 1er tiers à droite');
+// Bouton « 2e tiers » mais point posé dans le 3e : on compte où le point est dessiné.
+assert.deepEqual(['tiers_depart', 'tiers_arrivee'].map(k => run(`anValue({ tiers_depart: 2, x1: 20, tiers_arrivee: 1, x2: 50 }, '${k}')`)), [3, 2],
+  'le point passe avant le tiers codé');
+assert.equal(run("anValue({ tiers_depart: 2, x1: null }, 'tiers_depart')"), 2, 'sans point : le tiers codé');
+// Codage : la hauteur choisie oblige le prochain point (départ, puis arrivée d'une passe).
+assert.deepEqual([
+  "anTierLock({ action: 'perte', tiers_depart: 2 })", "anTierLock({ action: 'perte', tiers_depart: null })",
+  "anTierLock({ action: 'centre', tiers_depart: 2, x1: 20, x2: null })",   // arrivée d'un centre : pas de hauteur d'arrivée, libre
+  "anTierLock({ action: 'passe', tiers_depart: 2, tiers_arrivee: 1, x1: 50, x2: null })",
+  "anTierLock({ action: 'passe', tiers_depart: 2, tiers_arrivee: 1, x1: 50, x2: 80 })",   // nouveau clic : on repart du départ
+].map(run), [2, null, null, 1, 2]);
+assert.deepEqual(run("anTierSync({ action: 'centre', tiers_depart: 2, x1: 31, x2: 5 })"), { action: 'centre', tiers_depart: 3, x1: 31, x2: 5 },
+  'clip ouvert : la hauteur codée contraire au point prend celle du point');
+// Enregistrement : avec un point, la hauteur envoyée est celle du point (analyse-data.js).
+{
+  const c2 = vm.createContext({});
+  vm.runInContext(readFileSync('web/assets/js/analyse-model.js', 'utf8') + '\n' + readFileSync('web/assets/js/analyse-data.js', 'utf8'), c2);
+  const out = vm.runInContext("JSON.stringify(anCodePayload({ action: 'perte', tiers_depart: 2, x1: 20, y1: 50, tags: [] }))", c2);
+  assert.equal(JSON.parse(out).tiers_depart, 3, 'hauteur enregistrée = tiers du point');
+}
 
 /* Inconnu ≠ n'importe quelle valeur. */
 set('general', 'ligne', ['2']);

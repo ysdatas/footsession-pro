@@ -47,6 +47,7 @@ const AN_GENERAL = [
    filters : ses menus déroulants ; more : champs codés et mis en tableau, sans menu ;
    xy2 : l'action a un point d'arrivée ; noPress : pas de pressing (une récupération
    n'est ni « sous pression » ni « sans pression », lmfc_v95.sql).
+   Duels : pas de zone (critère offensif), la hauteur du terrain seule.
    Centre : origine dans le jeu ou sur CPA (corner, coup franc) ; un corner et son côté
    posent le point au poteau de corner (anCornerPoint). */
 const AN_ACTIONS = {
@@ -68,12 +69,11 @@ const AN_ACTIONS = {
   duel_sol: { space: 'sans', label: 'Duels terrestres', one: 'Duel terrestre', res: AN_DUEL_RES, filters: [
     anF('categorie', 'Type de duel', [['interception', 'Interception'], ['marquage', 'Marquage'], ['couverture', 'Couverture'],
       ['anticipation', 'Anticipation'], ['1c1', '1c1'], ['retour_defensif', 'Retour défensif']]),
-    anF('resultat', 'Résultat', AN_DUEL_RES), anF('zone_depart', 'Lieu du duel', AN_ZONES), AN_HAUTEUR] },
+    anF('resultat', 'Résultat', AN_DUEL_RES), AN_HAUTEUR] },
   duel_air: { space: 'sans', label: 'Duels aériens', one: 'Duel aérien', res: AN_DUEL_RES, filters: [
     anF('categorie', 'Contexte', [['cpa', 'CPA'], ['relance_adverse', 'Relance adverse'], ['degagement', 'Dégagement'], ['gestion_profondeur', 'Gestion de la profondeur']]),
     anF('intervention', "Type d'intervention", [['marquage', 'Marquage'], ['couverture', 'Couverture'], ['anticipation', 'Anticipation'], ['interception', 'Interception']]),
-    anF('resultat', 'Résultat', AN_DUEL_RES), AN_HAUTEUR],
-    more: [anF('zone_depart', 'Lieu du duel', AN_ZONES)] },
+    anF('resultat', 'Résultat', AN_DUEL_RES), AN_HAUTEUR] },
   perte: { space: 'ballon', label: 'Pertes de balle', one: 'Perte de balle', res: [], filters: [
     anF('categorie', 'Type de perte', [['passe', 'Passe interceptée'], ['conduite', 'Conduite / dribble'], ['controle', 'Contrôle manqué'], ['duel', 'Duel perdu']]),
     anF('zone_depart', 'Lieu de la perte', AN_ZONES), AN_HAUTEUR] },
@@ -104,10 +104,21 @@ const AN_BULK_KEYS = ['periode', 'ligne', 'nb_attaquants'];
 
 function anLabel(list, value) { return list.find(([v]) => v === String(value))?.[1] ?? String(value ?? ''); }
 
-/* Tiers : celui codé, sinon celui du point. x de 0 à 100 de gauche à droite,
-   on attaque vers la GAUCHE (comme le schéma des zones) : notre but est à x = 100.
-   Sans l'un ni l'autre : inconnu. */
+/* Tiers : celui du point s'il y en a un (ce qu'on voit sur le terrain), sinon celui codé.
+   x de 0 à 100 de gauche à droite, on attaque vers la GAUCHE (comme le schéma des zones) :
+   notre but est à x = 100. Sans l'un ni l'autre : inconnu. */
 function anTier(x) { return x == null ? null : x > 200 / 3 ? 1 : x > 100 / 3 ? 2 : 3; }
+const AN_TIER_X = { tiers_depart: 'x1', tiers_arrivee: 'x2' };   // le point qui donne chaque hauteur
+
+/* Codage : la hauteur du point que le prochain clic pose (l'arrivée après le départ
+   d'une passe ou d'un centre), et la valeur choisie qui l'oblige (null : libre). */
+function anNextTier(d) { return AN_ACTIONS[d.action]?.xy2 && d.x1 != null && d.x2 == null ? 'tiers_arrivee' : 'tiers_depart'; }
+function anTierLock(d, tier = anNextTier(d)) { return anFields(d.action).includes(tier) ? d[tier] ?? null : null; }
+/* Clip ouvert au codage : une hauteur codée qui contredit le point est remplacée par celle du point. */
+function anTierSync(d) {
+  for (const [t, x] of Object.entries(AN_TIER_X)) if (d[x] != null && anFields(d.action).includes(t)) d[t] = anTier(d[x]);
+  return d;
+}
 
 /* Zone d'un tir d'après son point (but adverse à x = 0, terrain de 105 × 68 m). */
 function anShotZone(x, y) {
@@ -117,14 +128,15 @@ function anShotZone(x, y) {
 }
 
 /* Valeur d'un champ : celle codée ; sinon, là où un point ou notre convention
-   la donne, la valeur déduite ; sinon inconnue.
+   la donne, la valeur déduite ; sinon inconnue. Hauteur : le point d'abord, pour
+   que le tiers compté soit celui où le point est dessiné.
    Convention du club : une passe vers le Carré vise la ligne médiane adverse
    (franchie si la passe est réussie, simple tentative si elle est ratée). */
 function anValue(clip, key) {
-  if (key === 'tiers_depart') return clip.tiers_depart ?? anTier(clip.x1);
-  if (key === 'tiers_arrivee') return clip.tiers_arrivee ?? anTier(clip.x2);
+  if (key in AN_TIER_X) return anTier(clip[AN_TIER_X[key]]) ?? clip[key];
   if (key === 'lignes') return clip.lignes ?? (clip.action === 'passe' && clip.zone_arrivee === 'carre' ? 'mediane' : null);
   if (key === 'categorie' && clip.action === 'tir') return clip.categorie ?? anShotZone(clip.x1, clip.y1);
+  if (key === 'periode') return clip.periode ?? clip.periode_auto ?? null;   // sinon celle du chrono de la vidéo (analyse-metrics.js)
   return clip[key];
 }
 

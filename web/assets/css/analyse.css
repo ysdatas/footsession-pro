@@ -130,6 +130,7 @@ html[data-pf="self"] #pfPanel-analyse { display: none; }
 .an-crow-b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .an-cpitch { display: grid; gap: 6px; }
 .an-cpitch .an-pitch-svg { cursor: crosshair; }
+.an-cpitch .an-off { fill: #000; fill-opacity: .6; cursor: not-allowed; }   /* tiers hors de la hauteur choisie */
 .an-hint { margin: 0; font-size: var(--fs-xs); color: var(--gold-light); }
 .an-xys { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .an-xy { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); color: var(--text-secondary); }

@@ -69,8 +69,8 @@ function anOpenCoding(clip) {
   clearTimeout(anSave.timer);
   Object.assign(anSave, { dirty: false, again: false });
   Object.assign(AN, { bulk: null, draftClip: clip });
-  AN.draft = { ...Object.fromEntries(AN_CODE_FIELDS.map(k => [k, clip[k] ?? null])), tags: [...(clip.tags || [])],
-    start_sec: Math.round(clip.start_sec * 100) / 100, end_sec: Math.round(clip.end_sec * 100) / 100 };
+  AN.draft = anTierSync({ ...Object.fromEntries(AN_CODE_FIELDS.map(k => [k, clip[k] ?? null])), tags: [...(clip.tags || [])],
+    start_sec: Math.round(clip.start_sec * 100) / 100, end_sec: Math.round(clip.end_sec * 100) / 100 });
   anShowModal(clip.label || 'Séquence', anClipName(clip).replace(/ · #.*$/, ''));
   anSaveStatus('saved');
   anDockEl('save').querySelector('#anSaveState').textContent = '';   // rien de modifié : pas d'indicateur
@@ -91,18 +91,21 @@ function anOpenBulk(ids) {
 
 function anDraftRow(d) {
   const cur = AN.draft[d.key];
-  return `<div class="an-crow" role="group" aria-label="${esc(d.label)}"><span class="an-crow-l">${esc(d.label)}</span><div class="an-crow-b">${d.values.map(([v, l]) => {
+  return `<div class="an-crow" role="group" aria-label="${esc(d.label)}" data-row="${d.key}"><span class="an-crow-l">${esc(d.label)}</span><div class="an-crow-b">${d.values.map(([v, l]) => {
     const on = cur != null && String(cur) === v;
     return `<button type="button" class="an-chip${on ? ' is-on' : ''}" data-and="set" data-key="${d.key}" data-value="${esc(v)}" aria-pressed="${on}">${esc(l)}</button>`;
   }).join('')}</div></div>`;
 }
 
+/* Hauteur choisie : les deux autres tiers sont grisés et un clic n'y pose rien (anDraftPoint). */
 function anDraftPitch() {
-  const d = AN.draft;
-  const hint = AN_ACTIONS[d.action]?.xy2 ? (d.x1 == null ? 'Cliquez le départ.' : d.x2 == null ? 'Cliquez l’arrivée.' : 'Un nouveau clic recommence au départ.')
-    : 'Cliquez le lieu de l’action.';
+  const d = AN.draft, lock = anTierLock(d);
+  const hint = (AN_ACTIONS[d.action]?.xy2 ? (d.x1 == null ? 'Cliquez le départ.' : d.x2 == null ? 'Cliquez l’arrivée.' : 'Un nouveau clic recommence au départ.')
+    : 'Cliquez le lieu de l’action.') + (lock != null ? ` Dans le ${anLabel(AN_TIERS, lock)} (hauteur choisie).` : '');
+  const off = lock == null ? '' : Object.entries(AN_RECTS.tiers_depart).filter(([v]) => Number(v) !== lock)
+    .map(([, [x, y, w, h]]) => `<rect class="an-off" x="${x}" y="${y}" width="${w}" height="${h}"/>`).join('');
   return `<p class="an-hint">${hint}</p>${anPitchHtml(d.x1 != null ? [{ ...AN.draftClip, ...d }] : [],
-    { layer: anZonesLayer(), idp: 'an-code', label: 'Terrain du codage : cliquez pour placer le point' })}`;
+    { layer: anZonesLayer() + off, idp: 'an-code', label: 'Terrain du codage : cliquez pour placer le point' })}`;
 }
 
 const anNumInput = (k, label, attrs) => `<label class="an-xy"><span>${label}</span><input type="number" inputmode="decimal" ${attrs}
@@ -152,6 +155,13 @@ function anDraftSet(key, value) {
     // Corner : le point au poteau du côté choisi (un coup franc se place à la main).
     if (!AN.bulk && d.action === 'centre' && ['origine', 'couloir'].includes(key) && d.origine === 'corner' && anCornerPoint(d.couloir)) {
       Object.assign(d, anCornerPoint(d.couloir));
+      anTierSync(d);
+    }
+    // Hauteur changée alors que le point est dans un autre tiers : le point part, à replacer dans le bon.
+    const x = !AN.bulk && v != null && AN_TIER_X[key];
+    if (x && d[x] != null && anTier(d[x]) !== v) {
+      Object.assign(d, x === 'x1' ? { x1: null, y1: null, x2: null, y2: null } : { x2: null, y2: null });
+      toast(`Point retiré : replacez-le dans le ${anLabel(AN_TIERS, v)}.`);
     }
     return;
   }
@@ -161,10 +171,18 @@ function anDraftSet(key, value) {
   if (lost.length) AN.tl.undo.push({ label: 'changement d’action', move: { id: AN.draftClip.id, before, after: anCodePayload(d) } });
 }
 
+/* Point posé là où on clique, s'il est dans la hauteur choisie ; sans hauteur choisie,
+   celle du point est prise. Rend false si le clic est refusé. */
 function anDraftPoint({ x, y }) {
-  const d = AN.draft;
-  if (AN_ACTIONS[d.action]?.xy2 && d.x1 != null && d.x2 == null) Object.assign(d, { x2: x, y2: y });
+  const d = AN.draft, tier = anNextTier(d), lock = anTierLock(d, tier);
+  if (lock != null && anTier(x) !== lock) {
+    toast(`Hors du ${anLabel(AN_TIERS, lock)} choisi. Cliquez dans la partie claire, ou changez la hauteur.`, 'error');
+    return false;
+  }
+  if (tier === 'tiers_arrivee') Object.assign(d, { x2: x, y2: y });
   else Object.assign(d, { x1: x, y1: y, x2: null, y2: null });
+  if (anFields(d.action).includes(tier)) d[tier] = anTier(x);
+  return true;
 }
 
 function anDraftAddTag(tag = document.getElementById('anTagInput')?.value) {
@@ -195,7 +213,7 @@ async function anDraftSave() {
 
 function anDraftClick(e) {
   const svg = e.target.closest('#anCodePitch .an-pitch-svg');
-  if (svg) { anDraftPoint(anPitchPoint(svg, e)); anRenderDraft(); return anDraftDirty(); }
+  if (svg) { if (!anDraftPoint(anPitchPoint(svg, e))) return; anRenderDraft(); return anDraftDirty(); }
   const b = e.target.closest('[data-and]');
   if (!b || b.disabled || b.matches('input')) return;
   const { and, key, value } = b.dataset;
@@ -219,6 +237,12 @@ function anDraftChange(e) {
   if (t.dataset.and !== 'num') return;
   const max = Number(t.max) || Infinity, n = t.value === '' ? null : Math.min(max, Math.max(0, Math.round(Number(t.value) * 10) / 10));
   AN.draft[k] = Number.isFinite(n) ? (k === 'minute_match' ? Math.round(n) : n) : null;
+  // x tapé : la hauteur suit le point, seule sa rangée est redessinée (le focus reste dans le champ).
+  const tier = Object.keys(AN_TIER_X).find(t => AN_TIER_X[t] === k), row = tier && document.querySelector(`#anCodeBody [data-row="${tier}"]`);
+  if (row && AN.draft[k] != null) {
+    AN.draft[tier] = anTier(AN.draft[k]);
+    row.outerHTML = anDraftRow(anActionRows(AN.draft.action).find(r => r.key === tier));
+  }
   if (/^[xy][12]$/.test(k)) document.getElementById('anCodePitch').innerHTML = anDraftPitch();
   anDraftDirty();
 }
