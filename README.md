@@ -470,6 +470,19 @@ staff les partage. Ce n'est plus « un coach ne voit que ses données ».
                                            seulement : un déclencheur la vide si statut n'est plus « titulaire ») ;
                                            droits du match inchangés ; match_compo_ok() (témoin) ; indépendante,
                                            après lmfc_v33.sql ; retour arrière : lmfc_v94_retour.sql
+113. supabase/lmfc_v95.sql                 codage : action « Perte de balle » (sequence_codes.action = 'perte',
+                                           type de perte), origine du centre (sequence_codes.origine : jeu, corner,
+                                           coup franc), plus de pressing sur une récupération ; modification
+                                           groupée en une vérification de droits (sequence_ids_codables ;
+                                           bulk_update_sequence_codes et undo_sequence_changes en SECURITY
+                                           DEFINER : fin du « statement timeout ») ; analyse_v95_ok() (témoin) ;
+                                           après lmfc_v94.sql ; retour arrière : lmfc_v95_retour.sql
+114. supabase/lmfc_v96.sql                 clips d'analyse séparés des capsules : video_sequences.clip_analyse (toujours
+                                           réservé au staff) ; save_sequence_code crée un clip d'analyse ; l'import
+                                           XML crée à part la capsule de chaque joueur ; reprise : séquence partagée
+                                           et codée (ou importée par le staff) dédoublée, l'originale reste au
+                                           joueur, la copie emporte le codage ; analyse_v96_ok() (témoin) ; après
+                                           lmfc_v95.sql ; retour arrière : lmfc_v96_retour.sql
 ```
 
 ### `lmfc_v24.sql` + `lmfc_v25.sql` — bibliothèque vidéo

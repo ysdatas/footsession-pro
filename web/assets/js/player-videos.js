@@ -60,7 +60,7 @@ async function pvLoad() {
       sb.from('player_videos')
         .select('*, video_views(watched_seconds, max_position_seconds, last_heartbeat_at)')
         .eq('player_id', PV.player.id).order('created_at', { ascending: false }),
-      sb.from('video_sequences').select('*').eq('player_id', PV.player.id).order('start_sec'),
+      sb.from('video_sequences').select('*').eq('player_id', PV.player.id).eq('clip_analyse', false).order('start_sec'),   // capsules, pas l'Analyse (lmfc_v96.sql)
       sb.rpc('video_watch_detail', { p_player: PV.player.id }),   // vidéos regardées (lmfc_v58.sql)
       sb.rpc('match_videos_hidden', { p_player: PV.player.id }),   // vidéos de match que le joueur ne voit pas (lmfc_v89.sql)
     ]);

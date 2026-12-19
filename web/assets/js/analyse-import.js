@@ -24,6 +24,7 @@ const SC_RES = { ok: ['reussi', 'reussie', 'reussite', 'gagne', 'gagnee', 'succe
   ko: ['rate', 'ratee', 'manque', 'manquee', 'perdu', 'perdue', 'echec', 'fail', 'failed', 'unsuccessful', 'lost', 'incomplete'] };
 /* Code Sportscode → action de l'Analyse, quand rien n'a été choisi (l'ordre compte : duel aérien avant duel). */
 const SC_GUESS = [['duel_air', /duel aer|aerien|aerial|jeu de tete|header/], ['duel_sol', /\bduel|\b1c1\b|\b1v1\b|tackle|tacle/],
+  ['perte', /\bpertes?\b|ballon perdu|balle perdue|turnover|ball lost|possession lost/],
   ['recuperation', /recup|recovery|interception|ballon gagne|regain/], ['centre', /\bcentre|\bcross/], ['tir', /\btirs?\b|shot|shoot|frappe/],
   ['passe', /\bpasse|\bpass/]];
 const scGuess = (type) => SC_GUESS.find(([, re]) => re.test(scNorm(type)))?.[0] || '';

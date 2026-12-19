@@ -39,8 +39,8 @@ assert.equal(plan.rows[1].items[1].type, 'Capsule', 'sans libellé');
 assert.deepEqual(run('scTypes(plan, { p1: 1, p2: 2 })', { plan }), [['Passe', 3], ['Duel aérien', 1], ['Capsule', 1]], 'lignes reliées seulement');
 
 /* Code deviné. */
-assert.deepEqual(['PASSE', 'Duel aérien', 'DUEL 1c1', 'Récupération', 'Centre', 'Tir cadré', 'Pressing haut'].map(c => run(`scGuess(${JSON.stringify(c)})`)),
-  ['passe', 'duel_air', 'duel_sol', 'recuperation', 'centre', 'tir', '']);
+assert.deepEqual(['PASSE', 'Duel aérien', 'DUEL 1c1', 'Récupération', 'Centre', 'Tir cadré', 'Pressing haut', 'Perte de balle', 'Duel perdu'].map(c => run(`scGuess(${JSON.stringify(c)})`)),
+  ['passe', 'duel_air', 'duel_sol', 'recuperation', 'centre', 'tir', '', 'perte', 'duel_sol']);
 
 /* Libellés : valeurs de l'action, sinon tags. */
 const d1 = run('scDraft(plan.rows[0].items[0], "passe", 2)', { plan });

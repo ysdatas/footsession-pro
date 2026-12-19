@@ -13,17 +13,19 @@ function anDbError(context, err) {
   console.error(`Analyse : ${context}`, err);
   const msg = err?.message || '';
   if (['42P01', '42703', '42883', 'PGRST202', 'PGRST204', 'PGRST205'].includes(err?.code)) {
-    const v49 = /staff_only|minute_match|sequence_descriptors|save_sequence_code|bulk_update_sequence_codes|undo_sequence_changes/i.test(msg);
-    return new Error(`La migration ${v49 ? 'lmfc_v49.sql' : 'lmfc_v48.sql'} n’est pas passée dans Supabase, ou pas dans sa dernière version.`);
+    const file = /clip_analyse/i.test(msg) ? 'lmfc_v96.sql' : /origine|perte/i.test(msg) ? 'lmfc_v95.sql'
+      : /staff_only|minute_match|sequence_descriptors|save_sequence_code|bulk_update_sequence_codes|undo_sequence_changes/i.test(msg) ? 'lmfc_v49.sql' : 'lmfc_v48.sql';
+    return new Error(`La migration ${file} n’est pas passée dans Supabase, ou pas dans sa dernière version.`);
   }
   return new Error(msg || 'Erreur inconnue.');
 }
 
-/* Vidéos, séquences, codages du joueur et catalogue des descripteurs du club, lus ensemble. */
+/* Vidéos, clips d'analyse (jamais les capsules de Vidéos joueurs, lmfc_v96.sql), codages du joueur
+   et catalogue des descripteurs du club, lus ensemble. */
 async function anFetch(playerId) {
   const [v, s, c, d] = await Promise.all([
     sb.from('player_videos').select('*').eq('player_id', playerId).order('created_at', { ascending: false }),
-    sb.from('video_sequences').select('id, video_id, club_id, label, start_sec, end_sec').eq('player_id', playerId).order('start_sec'),
+    sb.from('video_sequences').select('id, video_id, club_id, label, start_sec, end_sec').eq('player_id', playerId).eq('clip_analyse', true).order('start_sec'),
     sb.from('sequence_codes').select('*').eq('player_id', playerId),
     sb.from('sequence_descriptors').select('*').order('nom'),
   ]);
@@ -40,7 +42,7 @@ async function anFetchMatch(matchId) {
   if (v.error) throw anDbError('lecture impossible', v.error);
   const rows = v.data || [], ids = rows.map(r => r.id), pids = [...new Set(rows.map(r => r.player_id))], none = { data: [] };
   const [s, c, d, p] = await Promise.all([
-    ids.length ? sb.from('video_sequences').select('id, video_id, club_id, label, start_sec, end_sec').in('video_id', ids).order('start_sec') : none,
+    ids.length ? sb.from('video_sequences').select('id, video_id, club_id, label, start_sec, end_sec').in('video_id', ids).eq('clip_analyse', true).order('start_sec') : none,
     pids.length ? sb.from('sequence_codes').select('*').in('player_id', pids) : none,
     sb.from('sequence_descriptors').select('*').order('nom'),
     pids.length ? sb.from('players').select('id, nom, prenom').in('id', pids).order('nom') : none,

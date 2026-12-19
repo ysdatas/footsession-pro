@@ -196,7 +196,7 @@ async function mountVideoWorkspace(root, { video, src, player, mode, userId, foc
     }).catch(e => console.warn('Courbe de visionnage', e));
   }
 
-  const { data, error } = await sb.from('video_sequences').select('*').eq('video_id', video.id).order('start_sec');
+  const { data, error } = await sb.from('video_sequences').select('*').eq('video_id', video.id).eq('clip_analyse', false).order('start_sec');   // capsules (lmfc_v96.sql)
   if (error) {
     console.error('Séquences illisibles', error);
     $w('[data-el="side"]').innerHTML = `<p class="text-danger vw-hint">${/video_sequences/.test(error.message)

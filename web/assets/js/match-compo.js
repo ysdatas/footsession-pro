@@ -83,7 +83,7 @@ async function mcLoadSeqs(id) {
   if (error) return console.warn('Vidéos du match illisibles (composition)', error.message);
   const ids = (vids || []).map(v => v.id), counts = new Map();
   if (ids.length) {
-    const { data, error: e2 } = await sb.from('video_sequences').select('player_id').in('video_id', ids).limit(10000);
+    const { data, error: e2 } = await sb.from('video_sequences').select('player_id').in('video_id', ids).eq('clip_analyse', false).limit(10000);
     if (e2) return console.warn('Séquences du match illisibles (composition)', e2.message);
     (data || []).forEach(s => counts.set(s.player_id, (counts.get(s.player_id) || 0) + 1));
   }

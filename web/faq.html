@@ -174,6 +174,13 @@
       <p>La vidéo se fabrique dans le navigateur, en quelques secondes : pas besoin de regarder les séquences défiler, vous pouvez même changer d’onglet. Sur un navigateur ancien, ou si une vidéo ne s’y prête pas, elle se fabrique en direct (le temps des séquences, onglet au premier plan) : le message sous la barre l’indique. Elle est ensuite <strong>téléchargée</strong> (rien n’est stocké). « Ajouter aux vidéos du joueur » la range dans son espace : lui seul et le staff la voient. « Séquence » sur une ligne donne une séquence seule, habillage compris ; « Vidéo d’origine » télécharge le fichier source tel qu’il a été envoyé, sans copie dans le stockage.</p></div>
     </details>
     <details class="faq-q">
+      <summary>Comment coder un match (Analyse, timeline) ?</summary>
+      <div class="faq-a"><p>Fiche du joueur → <em>Analyse</em> → « Timeline / Codage vidéo ». En haut, « Match » choisit la vidéo ; « Match entier » montre les clips à leur moment du match (c’est là qu’on en crée : I, O, Entrée), « Clips à la suite » les met bout à bout. Dans cette vue, si un clip est ouvert dans le panneau de codage, le panneau passe au clip suivant avec la lecture : on code sans recliquer. « Tous les matchs », dans le menu, enchaîne ceux de toutes les vidéos.</p>
+        <p>Sous la vidéo : début, fin, créer le clip, « Boucle » (touche B : le clip en cours se rejoue au lieu de laisser filer le match), le zoom des pistes et le plein écran. Les deux traits fins entre la vidéo, le panneau de droite et les pistes se tirent à la souris : donnez à chacun la place voulue (double-clic : réglage de départ). Le réglage est gardé sur l’appareil, à part pour le plein écran.</p>
+        <p>L’import XML Sportscode donne, pour chaque action, un clip d’analyse (ici, réservé au staff) et une capsule pour le joueur dans <em>Vidéos joueurs</em>. Ensuite ils vivent à part : coder ou rogner l’un ne touche pas l’autre, et les clips que le joueur se fait n’entrent pas dans l’Analyse.</p>
+        <p>Plusieurs séquences sélectionnées → « Ajouter des descripteurs » : seulement le contexte, qui dure d’une séquence à l’autre (mi-temps, ligne, nombre d’attaquants, lieu du match). Une passe, un résultat ou un pied se codent séquence par séquence. Centre : « CPA · corner » et un côté posent le point au poteau de corner. Une récupération ne se code pas sous pression ou sans pression ; une perte de balle, si.</p></div>
+    </details>
+    <details class="faq-q">
       <summary>Où mettre le travail physique, où mettre le travail terrain ?</summary>
       <div class="faq-a"><ul>
         <li><strong>Préventions</strong> : un titre (facultatif), des consignes, des images légendées ou un PDF, et un statut (En cours, Atteint, Non atteint). Visibles sur la fiche du joueur et dans <em>Performance → Objectifs – Préventions</em>. Les objectifs ne sont plus sur la fiche : mettez-les dans le PDF joint.</li>
@@ -251,6 +258,10 @@
     <details class="faq-q">
       <summary>Où retrouver les vidéos de match ?</summary>
       <div class="faq-a"><p><em>Bibliothèque vidéo</em> → bouton « Matchs » en haut (« Séances » revient aux procédés). Chaque vidéo de match une seule fois, avec l’adversaire, la date et le score. Filtres : recherche, équipe, domicile, extérieur ou terrain neutre, compétition ; tri du plus récent, du plus ancien ou par adversaire. « Lire » ouvre la vidéo, « Ouvrir le match » sa page.</p></div>
+    </details>
+    <details class="faq-q">
+      <summary>La vidéo est sur le mauvais match : comment la déplacer ?</summary>
+      <div class="faq-a"><p><em>Retours de match</em> → le match → « Vidéo et analyse » → « Changer de match » : la vidéo passe sur le match choisi pour tous les joueurs qui la voient, avec ses séquences, ses capsules et son import XML, sans renvoyer le fichier. Si le match n’a plus de vidéo, sa suppression vous est proposée. Supprimer un match ne supprime pas sa vidéo : elle reste dans <em>Vidéos joueurs</em>, détachée ; « Rattacher une vidéo déjà envoyée », depuis un autre match, la relie à celui-ci.</p></div>
     </details>
     <details class="faq-q">
       <summary>La séance s’enregistre-t-elle toute seule ?</summary>

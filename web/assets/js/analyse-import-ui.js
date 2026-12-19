@@ -11,22 +11,27 @@
        de vidéo qui pointe sur le même fichier (player_videos.storage_path), le
        fichier n'est retiré du stockage que quand plus aucune ligne ne s'en sert
        (video_path_in_use, lmfc_v74.sql) ;
-     - « Visibles par les joueurs » : chacun voit le match et SES séquences, pas
-       celles des autres (RLS de video_sequences : son joueur seulement) ; sinon
-       elles restent réservées au staff (staff_only).
+     - chaque action du XML donne DEUX séquences (lmfc_v96.sql) : le clip
+       d'analyse (onglet Analyse, codé, toujours réservé au staff) et la capsule
+       du joueur (Vidéos joueurs). Ensuite elles vivent à part : coder, rogner
+       ou supprimer l'une ne touche pas l'autre, et les clips que le joueur se
+       fait n'entrent jamais dans l'Analyse ;
+     - « Capsules visibles par les joueurs » : chacun voit le match et SES
+       capsules, pas celles des autres (RLS de video_sequences : son joueur
+       seulement) ; sinon elles restent réservées au staff (staff_only).
      - le XML est gardé avec ses liens (sportscode_imports, lmfc_v79.sql) : « Reprendre
        l'import » rouvre la fenêtre sans rechoisir le fichier, pour ajouter d'autres
        actions (déjà là : laissées) ou modifier celles déjà créées (« Modifier aussi… » :
        nouveau codage, même découpage, même titre) ; les séquences créées sont
        numérotées (« Passe 1 », « Passe 2 »…, scNumber).
-   Écriture : player_videos (insert), save_sequence_code une séquence à la fois,
-   puis staff_only = false ; tout passe par la RLS (staff vidéo, joueur modifiable).
+   Écriture : player_videos (insert), save_sequence_code un clip d'analyse à la fois,
+   puis les capsules par lots de 200 ; tout passe par la RLS (staff vidéo, joueur modifiable).
    Ouverte depuis la timeline d'Analyse (scPick, ⌘Z retire l'import quand il ne
    touche que le joueur ouvert) ou depuis un match (scOpen, match-video.js).
    ============================================================ */
 
 const SC_MAX = 20 * 1024 * 1024;   // un export XML de match pèse quelques centaines de Ko
-const SC = { plan: null, assign: {}, picks: {}, players: null, busy: false, done: false, file: '', ctx: null, list: [], vids: new Map(), have: new Map() };
+const SC = { plan: null, assign: {}, picks: {}, players: null, busy: false, done: false, file: '', ctx: null, list: [], vids: new Map(), have: new Map(), caps: [] };
 const scPlural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 const scMapLoad = () => { try { return JSON.parse(localStorage.getItem('lmfc.sc.map')) || {}; } catch { return {}; } };
 function scMapSave() {
@@ -46,8 +51,8 @@ function scEnsure() {
       <p class="sc-sub" id="scSub"></p>
       <h3 class="as-h4 sc-sec">Joueurs du XML</h3><div class="sc-groups" id="scRows"></div>
       <h3 class="as-h4 sc-sec">Actions</h3><div class="sc-groups" id="scTypes"></div>
-      <label class="sc-check" for="scVisible"><input type="checkbox" id="scVisible" checked> Visibles par les joueurs
-        <small>chacun voit le match et ses séquences, jamais celles des autres</small></label>
+      <label class="sc-check" for="scVisible"><input type="checkbox" id="scVisible" checked> Capsules visibles par les joueurs
+        <small>chaque action donne un clip d’analyse (staff) et une capsule dans Vidéos joueurs ; chacun voit les siennes, jamais celles des autres</small></label>
       <label class="sc-check" for="scUpdate"><input type="checkbox" id="scUpdate"> Modifier aussi les séquences déjà importées
         <small>elles prennent l’action et les libellés choisis ci-dessus ; leur découpage et leur titre ne changent pas</small></label>
       <label class="sc-off" for="scOff">Décalage <input type="number" id="scOff" step="0.1" value="0"> s
@@ -120,7 +125,8 @@ async function scLoadHave(v) {
   const { data: rows, error } = await sb.from('player_videos').select('id, player_id').eq('storage_path', v.storage_path);
   if (error) throw error;
   const vids = new Map([[v.player_id, v.id], ...(rows || []).map(r => [r.player_id, r.id])]), have = new Map();
-  const { data: clips, error: e2 } = await sb.from('video_sequences').select('id, video_id, player_id, start_sec, end_sec, label').in('video_id', [...vids.values()]);
+  const { data: clips, error: e2 } = await sb.from('video_sequences').select('id, video_id, player_id, start_sec, end_sec, label')
+    .in('video_id', [...vids.values()]).eq('clip_analyse', true);
   if (e2) throw e2;
   (clips || []).forEach(c => have.set(c.player_id, [...(have.get(c.player_id) || []), c]));
   return { vids, have };
@@ -223,14 +229,16 @@ async function scCreate() {
   if (SC.done) return closeModal('scImport');
   if (SC.busy) return;
   const v = scVideo(), by = scByPlayer(), go = document.getElementById('scGo'), status = document.getElementById('scStatus');
-  const visible = document.getElementById('scVisible').checked, made = [], errors = [];
+  const visible = document.getElementById('scVisible').checked, made = [], caps = [], errors = [];
   let changed = 0;
   SC.busy = true;
+  SC.caps = [];
   go.disabled = true;
   scMapSave();
   try {
     const vids = await scVideos(v, [...by.keys()], errors);
-    const { data: have, error } = await sb.from('video_sequences').select('id, video_id, start_sec, end_sec, label').in('video_id', [...vids.values()]);
+    const { data: have, error } = await sb.from('video_sequences').select('id, video_id, start_sec, end_sec, label')
+      .in('video_id', [...vids.values()]).eq('clip_analyse', true);
     if (error) throw error;
     const plans = [...by].filter(([pid]) => vids.has(pid)).map(([pid, items]) => {
       const clips = (have || []).filter(c => c.video_id === vids.get(pid));
@@ -241,7 +249,10 @@ async function scCreate() {
     const edits = plans.flatMap(p => p.upd.map(x => ({ ...x, pid: p.pid, vid: p.vid })));
     for (const [i, j] of jobs.entries()) {
       go.textContent = `Création… ${i + 1} / ${jobs.length}`;
-      try { made.push({ id: Number(await anSaveCode({ video_id: j.vid, label: j.label }, j.draft)), code: anCodePayload(j.draft), pid: j.pid }); }
+      try {
+        made.push({ id: Number(await anSaveCode({ video_id: j.vid, label: j.label }, j.draft)), code: anCodePayload(j.draft), pid: j.pid });
+        caps.push({ club_id: v.club_id, player_id: j.pid, video_id: j.vid, label: j.label || null, start_sec: j.draft.start_sec, end_sec: j.draft.end_sec, staff_only: !visible });
+      }
       catch (err) { errors.push(`${scName(j.pid)} : ${err.message}`); }
     }
     // Modifier : nouveau codage ; découpage et titre gardés (save_sequence_code ne change pas le titre d'une séquence).
@@ -250,10 +261,10 @@ async function scCreate() {
       try { await anSaveCode({ id: j.id, video_id: j.vid, label: null }, j.draft); changed++; }
       catch (err) { errors.push(`${scName(j.pid)} : ${err.message}`); }
     }
-    // Visibles : chacun les siennes (la RLS ne montre à un joueur que les séquences de son joueur).
-    for (let k = 0; visible && k < made.length; k += 200) {
-      const { error: e2 } = await sb.from('video_sequences').update({ staff_only: false }).in('id', made.slice(k, k + 200).map(x => x.id));
-      if (e2) errors.push(`visibilité : ${e2.message}`);
+    // Capsules des joueurs, à part (la RLS ne montre à un joueur que celles de son joueur).
+    for (let k = 0; k < caps.length; k += 200) {
+      const { data, error: e2 } = await sb.from('video_sequences').insert(caps.slice(k, k + 200)).select('id');
+      if (e2) errors.push(`capsules des joueurs : ${e2.message}`); else SC.caps.push(...data.map(r => r.id));
     }
   } catch (err) {
     console.error('Import Sportscode : arrêt', err);
@@ -262,7 +273,7 @@ async function scCreate() {
     SC.busy = false;
   }
   await scKeep(v);
-  if (made.length && !changed && made.every(x => x.pid === v.player_id)) anTlCreatedUndo(`import Sportscode (${made.length})`, made);
+  if (made.length && !changed && made.every(x => x.pid === v.player_id)) anTlCreatedUndo(`import Sportscode (${made.length})`, made, SC.caps);
   if (errors.length) {
     console.warn('Import Sportscode : refus', errors);
     status.textContent = `${made.length} créée${made.length > 1 ? 's' : ''}. Refusé : ${errors.slice(0, 3).join(' ; ')}${errors.length > 3 ? ` (et ${errors.length - 3} autres)` : ''}`;
@@ -271,7 +282,8 @@ async function scCreate() {
   } else closeModal('scImport');
   await SC.ctx.done(made);
   if (made.length || changed) {
-    toast([made.length && `${scPlural(made.length, 'séquence créée', 'séquences créées')} pour ${scPlural(new Set(made.map(x => x.pid)).size, 'joueur')}${visible ? ', visibles par chacun' : ''}`,
+    toast([made.length && `${scPlural(made.length, 'clip d’analyse', 'clips d’analyse')} pour ${scPlural(new Set(made.map(x => x.pid)).size, 'joueur')}`,
+      SC.caps.length && `${scPlural(SC.caps.length, 'capsule')} dans Vidéos joueurs${visible ? ', visibles par chacun' : ', réservées au staff'}`,
       changed && scPlural(changed, 'séquence modifiée', 'séquences modifiées')].filter(Boolean).join(' ; ') + '.', 'success');
   }
 }

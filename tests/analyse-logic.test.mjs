@@ -160,7 +160,7 @@ assert.ok(!has('tir', 'x2') && !has('duel_sol', 'pied') && !has('recuperation', 
 
 
 /* ---------- Timeline : lignes, rectangle de sélection, graduations, modification groupée ---------- */
-assert.deepEqual(run('AN_LANES.map(l => l[0])'), ['passe', 'tir', 'centre', 'duel_sol', 'duel_air', 'recuperation', 'todo']);
+assert.deepEqual(run('AN_LANES.map(l => l[0])'), ['passe', 'tir', 'centre', 'duel_sol', 'duel_air', 'perte', 'recuperation', 'todo']);
 assert.deepEqual(run("[anLane({ action: 'tir' }), anLane({ action: null })]"), ['tir', 'todo'], 'un clip pas encore codé a sa ligne');
 ctx.TL = [{ id: 1, action: 'passe', start_sec: 10, end_sec: 14 }, { id: 2, action: 'passe', start_sec: 20, end_sec: 24 }, { id: 3, action: 'tir', start_sec: 12, end_sec: 13 },
   { id: 4, action: null, start_sec: 13, end_sec: 30 }];
@@ -169,15 +169,15 @@ assert.deepEqual(rect(11, 21, ['passe']), [1, 2], 'un clip qui dépasse du recta
 assert.deepEqual(rect(21, 11, ['passe']), [1, 2], 'rectangle tracé de droite à gauche');
 assert.deepEqual(rect(14, 20, ['passe']), [], 'entre deux clips : rien (bornes exclues)');
 assert.deepEqual(rect(0, 100, ['tir', 'todo']), [3, 4], 'seulement les lignes couvertes');
-assert.deepEqual(rect(0, 100, ['passe', 'tir', 'centre', 'duel_sol', 'duel_air', 'recuperation', 'todo']), [1, 2, 3, 4], 'toutes les lignes : une plage de temps');
+assert.deepEqual(rect(0, 100, ['passe', 'tir', 'centre', 'duel_sol', 'duel_air', 'perte', 'recuperation', 'todo']), [1, 2, 3, 4], 'toutes les lignes : une plage de temps');
 assert.deepEqual(run('anTicks(120, 1)'), [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]);
 assert.deepEqual([run('anTicks(5700, 1).length'), run('anTicks(5700, 1)[1]'), run('anTicks(5700, 8)[1]')], [10, 600, 60], 'un match : 10 min, puis 1 min une fois zoomé');
-/* Modification groupée : l'action ne se propose que si aucun clip n'est codé ; les champs d'une action que si tous la partagent. */
-const scope = (acts) => run(`anBulkScope(${JSON.stringify(acts.map(action => ({ action })))})`);
-assert.deepEqual(scope([null, null]), { setAction: true, action: null }, 'aucun codé : on peut choisir l\'action');
-assert.deepEqual(scope(['passe', 'passe']), { setAction: false, action: 'passe' }, 'même action : ses champs');
-assert.deepEqual(scope(['passe', 'duel_sol']), { setAction: false, action: null }, 'actions différentes : champs communs seulement');
-assert.deepEqual(scope(['passe', null]), { setAction: false, action: null }, 'codés et non codés mêlés : champs communs seulement');
+/* Modification groupée : le contexte seul ; récupération sans pressing ; corner au poteau du côté choisi. */
+assert.deepEqual(run('AN_BULK_KEYS'), ['periode', 'ligne', 'nb_attaquants']);
+assert.ok(!has('recuperation', 'pression') && has('perte', 'pression') && has('passe', 'pression') && has('centre', 'origine') && !has('passe', 'origine'));
+const pressOnly = (a) => run(`anActionClips([{ action: '${a}', tags: [] }], { general: { pression: ['true'] }, ${a}: {} }, '${a}').length`);
+assert.deepEqual([pressOnly('recuperation'), pressOnly('passe')], [1, 0], 'filtre Pressing : sans effet sur les récupérations');
+assert.deepEqual([run("anCornerPoint('droit')"), run("anCornerPoint('gauche')"), run('anCornerPoint(null)')], [{ x1: 0.5, y1: 0.5 }, { x1: 0.5, y1: 99.5 }, null]);
 assert.ok(run("anFields('recuperation')").includes('minute_match') && run('anFields(null)').includes('minute_match'), 'la minute du match vaut pour toute action');
 
 /* ---------- Montage : tous les clips bout à bout ; rognage d'un bord ---------- */

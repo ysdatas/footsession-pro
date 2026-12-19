@@ -45,11 +45,13 @@ async function anTlUndoMove({ id, before, after }) {
 }
 
 /* Séquences créées ici (copie, clip marqué I / O) : ⌘Z les retire, sauf celles recodées depuis. */
-function anTlCreatedUndo(label, items) { AN.tl.undo.push({ label, created: items }); }
-async function anTlUndoCreated(items) {
+/* caps : capsules des joueurs créées avec (import XML) : elles partent avec les clips d'analyse. */
+function anTlCreatedUndo(label, items, caps = []) { AN.tl.undo.push({ label, created: items, caps: [...caps] }); }
+async function anTlUndoCreated(items, caps = []) {
   await anReload();
   const ids = items.filter(x => { const c = AN.clips.find(y => y.id === x.id); return c && anSameCode(c, x.code); }).map(x => x.id);
   const n = ids.length ? await anDeleteClips(ids) : 0;
+  if (n === items.length && caps.length) await anDeleteClips(caps);
   toast(n === items.length ? `Annulé : ${anPlural(n, 'séquence retirée', 'séquences retirées')}.`
     : `${anPlural(n, 'séquence retirée', 'séquences retirées')} ; ${items.length - n} laissée${items.length - n > 1 ? 's' : ''} car recodée${items.length - n > 1 ? 's' : ''} depuis.`, n ? '' : 'error');
 }

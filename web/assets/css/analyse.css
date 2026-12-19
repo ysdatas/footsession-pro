@@ -137,7 +137,7 @@ html[data-pf="self"] #pfPanel-analyse { display: none; }
 .an-tag-input { width: 160px; min-height: 28px; }
 
 /* ---------- Timeline de codage : panneau collé en bas de l'onglet ---------- */
-:root { --an-passe: #4ea1ff; --an-tir: #ff8a3d; --an-centre: #b98cff; --an-duel_sol: #2fc6a0; --an-duel_air: #e8c14a; --an-recuperation: #ff6fa8; }
+:root { --an-passe: #4ea1ff; --an-tir: #ff8a3d; --an-centre: #b98cff; --an-duel_sol: #2fc6a0; --an-duel_air: #e8c14a; --an-perte: #c9563c; --an-recuperation: #ff6fa8; }
 .an-dock {
   --lane: 32px; position: sticky; bottom: 0; z-index: 20; max-height: 100vh; overflow-y: auto; margin-top: 16px; border: 1px solid var(--border); border-bottom: 0;
   border-radius: var(--radius-md) var(--radius-md) 0 0; background: var(--bg-surface); box-shadow: 0 -8px 24px rgba(0, 0, 0, .35); outline: none;
@@ -148,36 +148,40 @@ html[data-pf="self"] #pfPanel-analyse { display: none; }
 .an-dock-sel { border-top: 1px solid var(--border); background: rgba(var(--gold-rgb), .1); font-size: var(--fs-md); }
 .an-tl-modes { display: inline-flex; gap: 4px; }
 /* Espace de travail : lecteur à gauche, codage et tags à droite (jamais sur la vidéo), pistes dessous.
-   Le lecteur se tire par son coin bas-droit (resize natif) ; sa largeur suit aussi la hauteur d'écran. */
+   Deux séparateurs règlent la place de chacun (analyse-layout.js : --an-side, --an-top). */
 .an-dock-body {
-  display: grid; grid-template-columns: auto minmax(280px, 1fr); grid-template-areas: "video side" "tl tl" "keys keys";
-  gap: 8px 12px; padding: 0 12px 10px; align-items: start;
+  display: grid; grid-template-columns: minmax(0, 1fr) 12px var(--an-side, 380px); grid-template-rows: var(--an-top, 420px) 12px auto auto;
+  grid-template-areas: "video vsplit side" "hsplit hsplit hsplit" "tl tl tl" "keys keys keys";
+  column-gap: 0; padding: 0 12px 10px;
 }
-.an-dock-video {
-  grid-area: video; width: min(680px, 58vw, calc((100vh - 430px) * 16 / 9)); min-width: 280px; max-width: calc(100vw - 400px);
-  resize: horizontal; overflow: hidden;
-}
-/* contain: size : le panneau prend la hauteur du lecteur et défile, il ne l'agrandit pas. */
-.an-dock-side { grid-area: side; align-self: stretch; min-height: 260px; contain: size; overflow-y: auto; overscroll-behavior: contain; }
+.an-dock-video { grid-area: video; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.an-dock-video video { display: block; flex: 1; min-height: 0; width: 100%; border-radius: var(--radius-sm); background: #000; object-fit: contain; }
+/* contain: size : le panneau prend la hauteur du haut et défile, il ne l'agrandit pas. */
+.an-dock-side { grid-area: side; min-height: 0; contain: size; overflow-y: auto; overscroll-behavior: contain; }
 .an-tl { grid-area: tl; }
-.an-dock.is-reduit .an-dock-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tl" "keys"; }
-.an-dock.is-reduit .an-dock-video, .an-dock.is-reduit .an-dock-side { display: none; }
-/* Agrandi : le lecteur prend la place, les pistes se resserrent, le panneau reste à droite. */
-.an-dock.is-agrandi { --lane: 22px; }
-.an-dock.is-agrandi .an-dock-video { width: min(1280px, calc(100vw - 380px), calc((100vh - 300px) * 16 / 9)); }
-.an-dock-video video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-sm); background: #000; }
+/* Séparateurs : une poignée fine, dorée au survol et pendant qu'on la tire. */
+.an-split { position: relative; touch-action: none; outline: none; }
+.an-split::after { content: ''; position: absolute; border-radius: 2px; background: var(--border); transition: background .12s; }
+.an-split.is-v { grid-area: vsplit; cursor: col-resize; }
+.an-split.is-v::after { top: 0; bottom: 0; left: 5px; width: 2px; }
+.an-split.is-h { grid-area: hsplit; cursor: row-resize; }
+.an-split.is-h::after { left: 0; right: 0; top: 5px; height: 2px; }
+.an-split:hover::after, .an-split.is-drag::after, .an-split:focus-visible::after { background: var(--gold); }
+.an-split.is-v:hover::after, .an-split.is-v.is-drag::after, .an-split.is-v:focus-visible::after { left: 4px; width: 4px; }
+.an-split.is-h:hover::after, .an-split.is-h.is-drag::after, .an-split.is-h:focus-visible::after { top: 4px; height: 4px; }
 .an-dock-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font: 500 var(--fs-sm) var(--font-num); }
 .an-dock-marks output { min-width: 34px; color: var(--text-secondary); }
-.an-dock-cur { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 var(--fs-xs) var(--font-main); color: var(--text-secondary); }
+.an-tl-zoom { display: inline-flex; align-items: center; gap: 2px; }
+.an-tl-zoom output { min-width: 28px; text-align: center; }
+.an-dock-cur { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 var(--fs-xs) var(--font-main); color: var(--text-secondary); }
 .an-dock-keys { grid-area: keys; margin: 0; font-size: var(--fs-xs); color: var(--text-muted); }
 .an-dock:not(.is-front) .an-dock-keys { opacity: .45; }
-/* Plein écran : le lecteur en haut, les pistes sur toute la largeur, comme un banc de montage. Sous les fenêtres de codage. */
-.an-dock.is-full { --lane: 24px; position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; margin: 0; border: 0; border-radius: 0; }
-.an-dock.is-full .an-dock-body { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); grid-template-rows: minmax(0, 1fr) auto auto; }
-.an-dock.is-full .an-dock-video { display: flex; flex-direction: column; align-items: center; width: auto; min-height: 0; height: 100%; max-width: none; resize: none; }
-.an-dock.is-full .an-dock-video video { flex: 1; min-height: 0; width: auto; max-width: 100%; aspect-ratio: auto; }
+/* Plein écran : tout l'écran, comme un banc de montage ; les pistes prennent ce qui reste et défilent. Sous les fenêtres de codage. */
+.an-dock.is-full { --lane: 26px; position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; max-height: none; margin: 0; border: 0; border-radius: 0; }
+.an-dock.is-full .an-dock-body { flex: 1; min-height: 0; grid-template-rows: var(--an-top, 62vh) 12px minmax(0, 1fr) auto; }
+.an-dock.is-full .an-tl { min-height: 0; overflow-y: auto; }
 .an-tl { display: grid; grid-template-columns: 148px minmax(0, 1fr); min-width: 0; }
-.an-tl-names, .an-tl-track { display: grid; grid-template-rows: 24px repeat(7, var(--lane)); gap: 2px; }
+.an-tl-names, .an-tl-track { display: grid; grid-template-rows: 24px repeat(8, var(--lane)); gap: 2px; }
 .an-tl-name { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); white-space: nowrap; }
 .an-tl-sw { flex: 0 0 10px; height: 10px; border-radius: 2px; background: var(--an-na); }
 .an-tl-name small { margin-left: auto; padding-right: 8px; color: var(--text-muted); font-family: var(--font-num); }
@@ -200,6 +204,7 @@ html[data-pf="self"] #pfPanel-analyse { display: none; }
 .an-seg.is-passe, .an-tl-sw.is-passe { background: var(--an-passe); } .an-seg.is-tir, .an-tl-sw.is-tir { background: var(--an-tir); }
 .an-seg.is-centre, .an-tl-sw.is-centre { background: var(--an-centre); } .an-seg.is-duel_sol, .an-tl-sw.is-duel_sol { background: var(--an-duel_sol); }
 .an-seg.is-duel_air, .an-tl-sw.is-duel_air { background: var(--an-duel_air); } .an-seg.is-recuperation, .an-tl-sw.is-recuperation { background: var(--an-recuperation); }
+.an-seg.is-perte, .an-tl-sw.is-perte { background: var(--an-perte); }
 .an-seg.is-cur { box-shadow: inset 0 -3px 0 #fff; }   /* le clip dans le lecteur */
 .an-seg.is-hi { bottom: 50%; } .an-seg.is-lo { top: 50%; }   /* deux clips au même moment sur une piste */
 .an-seg.is-drag { z-index: 3; opacity: .85; cursor: grabbing; box-shadow: 0 6px 16px rgba(0, 0, 0, .5); }
@@ -251,9 +256,10 @@ html[data-pf="self"] #pfPanel-analyse { display: none; }
 }
 @media (max-width: 900px) {
   .an-dock:not(.is-full) { position: static; max-height: none; }   /* petit écran : le panneau suit la page au lieu de la recouvrir */
-  .an-dock .an-dock-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "video" "side" "tl" "keys"; }
-  .an-dock.is-full .an-dock-body { grid-template-rows: minmax(0, 1fr) auto auto auto; }
-  .an-dock:not(.is-full) .an-dock-video, .an-dock.is-agrandi .an-dock-video { width: 100%; min-width: 0; max-width: none; resize: none; }
+  .an-dock .an-dock-body, .an-dock.is-full .an-dock-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto;
+    grid-template-areas: "video" "side" "tl" "keys"; row-gap: 8px; }
+  .an-dock .an-split { display: none; }   /* petit écran : tout en colonne, rien à régler */
+  .an-dock-video video { flex: none; aspect-ratio: 16 / 9; }
   .an-dock .an-dock-side { contain: none; min-height: 0; max-height: 45vh; }
   .an-dock-keys { display: none; }
 }

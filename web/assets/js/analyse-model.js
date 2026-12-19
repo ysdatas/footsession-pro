@@ -5,7 +5,7 @@
 
    Un clip = une séquence (video_sequences) + son codage (sequence_codes,
    lmfc_v48.sql) + le poste et le lieu de sa vidéo (player_videos).
-   Six actions, trois par espace (AN_ACTIONS). Filtres :
+   Sept actions : quatre avec ballon, trois sans (AN_ACTIONS). Filtres :
      { general: {clé: [valeurs]}, passe: {…}, tir: {…}, … }
      - general s'applique à tout ; ceux d'une action à elle seule ;
      - clés différentes : ET ; valeurs d'une même clé : OU ; liste vide : tout ;
@@ -31,6 +31,7 @@ const AN_PASSE_RES = [['ok', 'Réussie'], ['ko', 'Ratée']], AN_CENTRE_RES = [['
 const AN_TIR_RES = [['but', 'But'], ['cadre', 'Cadré'], ['non_cadre', 'Non cadré'], ['contre', 'Contré']];
 const anF = (key, label, values) => ({ key, label, values });
 const AN_HAUTEUR = anF('tiers_depart', 'Hauteur du terrain', AN_TIERS);
+const AN_ORIGINE = [['jeu', 'Dans le jeu'], ['corner', 'CPA · corner'], ['coup_franc', 'CPA · coup franc']];
 
 /* Filtres du bandeau (menus déroulants), dans l'ordre d'affichage. Pas de résultat ici : chaque action a le sien. */
 const AN_GENERAL = [
@@ -42,9 +43,12 @@ const AN_GENERAL = [
   anF('lieu', 'Lieu du match', [['domicile', 'Domicile'], ['exterieur', 'Extérieur']]),
 ];
 
-/* Les six actions. res : résultats possibles (aucun pour une récupération) ;
+/* Les sept actions. res : résultats possibles (aucun pour une récupération ni une perte) ;
    filters : ses menus déroulants ; more : champs codés et mis en tableau, sans menu ;
-   xy2 : l'action a un point d'arrivée. */
+   xy2 : l'action a un point d'arrivée ; noPress : pas de pressing (une récupération
+   n'est ni « sous pression » ni « sans pression », lmfc_v95.sql).
+   Centre : origine dans le jeu ou sur CPA (corner, coup franc) ; un corner et son côté
+   posent le point au poteau de corner (anCornerPoint). */
 const AN_ACTIONS = {
   passe: { space: 'ballon', label: 'Passes', one: 'Passe', res: AN_PASSE_RES, xy2: true, filters: [
     anF('resultat', 'Passe / Résultat', AN_PASSE_RES),
@@ -58,7 +62,7 @@ const AN_ACTIONS = {
     anF('categorie', 'Zone de tir', [['surface', 'Dans la surface'], ['hors_surface', 'Hors de la surface'], ['six_metres', 'Dans les 5,50 m']]),
     anF('pied', 'Pied', AN_COTE), anF('touches', 'Touches', AN_TOUCHES), AN_HAUTEUR] },
   centre: { space: 'ballon', label: 'Centres', one: 'Centre', res: AN_CENTRE_RES, xy2: true, filters: [
-    anF('couloir', 'Couloir', AN_COTE), anF('pied', 'Pied', AN_COTE),
+    anF('origine', 'Origine', AN_ORIGINE), anF('couloir', 'Côté', AN_COTE), anF('pied', 'Pied', AN_COTE),
     anF('categorie', 'Type de centre', [['tendu', 'Centre tendu'], ['aerien', 'Centre aérien'], ['retrait', 'Centre en retrait']]),
     anF('resultat', 'Résultat', AN_CENTRE_RES), AN_HAUTEUR] },
   duel_sol: { space: 'sans', label: 'Duels terrestres', one: 'Duel terrestre', res: AN_DUEL_RES, filters: [
@@ -70,18 +74,33 @@ const AN_ACTIONS = {
     anF('intervention', "Type d'intervention", [['marquage', 'Marquage'], ['couverture', 'Couverture'], ['anticipation', 'Anticipation'], ['interception', 'Interception']]),
     anF('resultat', 'Résultat', AN_DUEL_RES), AN_HAUTEUR],
     more: [anF('zone_depart', 'Lieu du duel', AN_ZONES)] },
-  recuperation: { space: 'sans', label: 'Récupérations', one: 'Récupération', res: [], filters: [AN_HAUTEUR] },
+  perte: { space: 'ballon', label: 'Pertes de balle', one: 'Perte de balle', res: [], filters: [
+    anF('categorie', 'Type de perte', [['passe', 'Passe interceptée'], ['conduite', 'Conduite / dribble'], ['controle', 'Contrôle manqué'], ['duel', 'Duel perdu']]),
+    anF('zone_depart', 'Lieu de la perte', AN_ZONES), AN_HAUTEUR] },
+  recuperation: { space: 'sans', label: 'Récupérations', one: 'Récupération', res: [], noPress: true, filters: [AN_HAUTEUR] },
 };
 
 /* Champs qu'une action peut porter : les autres sont vidés à l'enregistrement
    (la base refuserait le mélange). Sans action : le contexte seul. */
 const AN_CODE_FIELDS = ['action', 'resultat', 'periode', 'ligne', 'nb_attaquants', 'pression', 'direction', 'touches', 'distance', 'pied', 'couloir',
-  'intervention', 'lignes', 'zone_depart', 'zone_arrivee', 'tiers_depart', 'tiers_arrivee', 'x1', 'y1', 'x2', 'y2', 'categorie', 'minute_match', 'tags'];
+  'intervention', 'lignes', 'zone_depart', 'zone_arrivee', 'tiers_depart', 'tiers_arrivee', 'x1', 'y1', 'x2', 'y2', 'categorie', 'minute_match', 'origine', 'tags'];
 const AN_COMMON_KEYS = ['action', 'periode', 'ligne', 'nb_attaquants', 'pression', 'minute_match', 'x1', 'y1', 'tags'];
 function anFields(action) {
   const A = AN_ACTIONS[action];
-  return A ? [...AN_COMMON_KEYS, ...[...A.filters, ...(A.more || [])].map(d => d.key), ...(A.xy2 ? ['x2', 'y2'] : [])] : AN_COMMON_KEYS;
+  if (!A) return AN_COMMON_KEYS;
+  const common = A.noPress ? AN_COMMON_KEYS.filter(k => k !== 'pression') : AN_COMMON_KEYS;
+  return [...common, ...[...A.filters, ...(A.more || [])].map(d => d.key), ...(A.xy2 ? ['x2', 'y2'] : [])];
 }
+
+/* Corner : le point de départ au poteau de corner adverse, du côté choisi. On attaque vers la
+   gauche (but adverse à x = 0) : la droite est en haut (y = 0), comme « Large droite ». */
+function anCornerPoint(cote) {
+  return cote === 'droit' ? { x1: 0.5, y1: 0.5 } : cote === 'gauche' ? { x1: 0.5, y1: 99.5 } : null;
+}
+
+/* Modification groupée : le contexte seul, ce qui dure (une mi-temps, un système, un match),
+   jamais ce qui change d'une action à l'autre (résultat, pied, pressing…). */
+const AN_BULK_KEYS = ['periode', 'ligne', 'nb_attaquants'];
 
 function anLabel(list, value) { return list.find(([v]) => v === String(value))?.[1] ?? String(value ?? ''); }
 
@@ -119,9 +138,11 @@ function anPass(clip, filters) {
   return true;
 }
 
-/* Les clips d'une action : les filtres généraux, puis les siens. */
+/* Les clips d'une action : les filtres généraux, puis les siens. Le pressing ne vaut pas pour
+   une action qui n'en porte pas (récupération) : ce filtre-là ne la vide pas. */
 function anActionClips(clips, filters, action) {
-  return clips.filter(c => c.action === action && anPass(c, filters.general) && anPass(c, filters[action]));
+  const { pression: _p, ...general } = filters.general || {}, g = AN_ACTIONS[action]?.noPress ? general : filters.general;
+  return clips.filter(c => c.action === action && anPass(c, g) && anPass(c, filters[action]));
 }
 
 /* Décompte par résultat (ok, ko, but…), total et % de réussite (ok sur ok + ko). */
@@ -197,13 +218,6 @@ function anTicks(duration, zoom) {
   return Array.from({ length: Math.floor(duration / step) + 1 }, (_, i) => i * step);
 }
 
-/* Ce qu'une modification groupée peut proposer. Le contexte, toujours. Les champs d'une
-   action seulement si tous les clips la partagent. L'action elle-même seulement si aucun
-   n'est codé : celle d'un clip déjà codé ne se change jamais en groupe (la base le refuse aussi). */
-function anBulkScope(clips) {
-  const acts = [...new Set(clips.map(c => c.action || null))];
-  return { setAction: acts.length === 1 && acts[0] === null, action: acts.length === 1 ? acts[0] : null };
-}
 
 function anPct(pct) { return pct == null ? '–' : `${String(pct).replace('.', ',')} %`; }
 function anTone(pct) { return pct == null ? 'na' : pct >= 75 ? 'good' : pct >= 50 ? 'mid' : 'bad'; }

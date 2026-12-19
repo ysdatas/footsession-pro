@@ -12,6 +12,7 @@
        une fois importé, « Modifier l'import XML » rouvre ce XML (gardé, lmfc_v79.sql) pour
        ajouter d'autres actions ou modifier celles déjà créées ; un import d'avant lmfc_v79.sql
        (séquences là, XML pas gardé) demande le fichier une dernière fois, puis il est gardé.
+     - « Changer de match », « Rattacher une vidéo déjà envoyée » : match-video-move.js.
      La page analyse-match?id= existe toujours, sans lien d'ici (06/12 : pas utile pour l'instant).
    Staff vidéo seulement (admin, coach, analyste) ; la base décide joueur par
    joueur (RLS de player_videos) : un refus est compté, le reste passe.
@@ -54,7 +55,7 @@ async function mvLoad() {
   if (kept.error && !['42P01', 'PGRST205'].includes(kept.error.code)) console.warn('Imports XML gardés illisibles', kept.error.message);
   MV.saved = new Map((kept.data || []).map(k => [k.storage_path, k.file_name]));
   // Vidéos qui ont déjà des séquences (import d'avant lmfc_v79.sql : XML pas gardé) : « Modifier l'import XML » aussi.
-  const ids = (data || []).map(v => v.id), seqs = ids.length ? await sb.from('video_sequences').select('video_id').in('video_id', ids).limit(5000) : { data: [] };
+  const ids = (data || []).map(v => v.id), seqs = ids.length ? await sb.from('video_sequences').select('video_id').in('video_id', ids).eq('clip_analyse', true).limit(5000) : { data: [] };
   if (id !== MV.match?.id) return;
   if (seqs.error) console.warn('Séquences des vidéos du match illisibles', seqs.error.message);
   const pathOf = new Map((data || []).map(v => [v.id, v.storage_path]));
@@ -76,6 +77,7 @@ function mvDraw() {
         : MV.withSeqs.has(rows[0].storage_path)
         ? `<button type="button" class="btn btn-sm btn-primary" data-mv-xml="${i}" data-mv-edit title="Rechoisissez le fichier XML une fois : il est gardé ensuite">Modifier l’import XML</button>`
         : `<button type="button" class="btn btn-sm btn-primary" data-mv-xml="${i}">Importer un XML Sportscode</button>`}
+        <button type="button" class="btn btn-sm" data-mv-move="${i}" title="Mauvais match : la vidéo passe sur un autre, sans la renvoyer">Changer de match</button>
         ${missing ? `<button type="button" class="btn btn-sm" data-mv-give="${i}">La donner aussi à ${missing} joueur${missing > 1 ? 's' : ''} (feuille et accès au match)</button>` : ''}</div>
     </article>`;
   }).join('')

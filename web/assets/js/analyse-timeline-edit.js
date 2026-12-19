@@ -42,8 +42,9 @@ function anTlSel() {
 }
 
 /* Clic sur un clip : celui-ci seul, lu, et ouvert dans le panneau tel qu'enregistré. La séquence ouverte
-   est d'abord enregistrée ; si elle ne peut pas l'être, on reste dessus. force : relire même si c'est elle. */
-async function anTlPick(id, force = false) {
+   est d'abord enregistrée ; si elle ne peut pas l'être, on reste dessus. force : relire même si c'est elle ;
+   play : la lecture continue (clips à la suite, le panneau suit la lecture). */
+async function anTlPick(id, force = false, play = false) {
   const tl = AN.tl, c = AN.clips.find(x => x.id === id);
   if (!c) return;
   if (force || AN.draftClip?.id !== id) {
@@ -51,7 +52,7 @@ async function anTlPick(id, force = false) {
     anOpenCoding(AN.clips.find(x => x.id === id));
   }
   tl.sel = new Set([id]);
-  anTlGo(c);
+  anTlGo(c, 0, play);
   anTlSel();
 }
 /* Sélection changée autrement (⌘ clic, rectangle, ⌘A, Échap) : une seule séquence s'ouvre, sinon le panneau se ferme. */
@@ -102,7 +103,7 @@ async function anTlUndo() {
   if (!op) return;
   try {
     if (op.move) await anTlUndoMove(op.move);
-    else if (op.created) await anTlUndoCreated(op.created);
+    else if (op.created) await anTlUndoCreated(op.created, op.caps);
     else if (op.trim) {
       await anReload();
       const { id, before, after } = op.trim, c = AN.clips.find(x => x.id === id);
@@ -171,7 +172,7 @@ function anTlClick(e) {
   const act = b.dataset.tl, ids = [...tl.sel];
   if (act === 'toggle') tl.open = !tl.open;
   else if (act === 'mode') Object.assign(tl, { mode: b.dataset.value, in: null, out: null });
-  else if (act === 'size') { tl.size = b.dataset.value; document.querySelector('#anDock .an-dock-video').style.width = ''; }   // largeur tirée à la main : oubliée
+  else if (act === 'loop') tl.loop = !tl.loop;
   else if (act === 'full') tl.full = !tl.full;
   else if (act === 'zoom') tl.zoom = AN_TL_ZOOMS[AN_TL_ZOOMS.indexOf(tl.zoom) + Number(b.dataset.value)] ?? tl.zoom;
   else if (act === 'step') return anTlStep(Number(b.dataset.value));
@@ -189,7 +190,11 @@ function anTlClick(e) {
 
 async function anTlChange(e) {
   const t = e.target;
-  if ('tlVideo' in t.dataset) { Object.assign(AN.tl, { video: Number(t.value), in: null, out: null }); return anTlRender(); }
+  if ('tlVideo' in t.dataset) {
+    const all = t.value === 'all';
+    Object.assign(AN.tl, { allVids: all, ...(all ? {} : { video: Number(t.value) }), cur: null, in: null, out: null });
+    return anTlRender();
+  }
   if (!t.dataset.anVideo) return;
   try { await anSaveVideo(Number(t.dataset.id), { [t.dataset.anVideo]: t.value || null }); } catch (err) { toast(err.message, 'error'); }
   await anReload();   // en cas de refus, le menu reprend la valeur enregistrée
@@ -269,6 +274,7 @@ function anTlKey(e) {
   else if (mod && k === 'z') anTlUndo();
   else if (mod) return;
   else if (k === 'escape') { if (tl.sel.size || AN.draftClip || AN.bulk) { tl.sel.clear(); anTlSel(); anTlFollowSel(); } else if (tl.full) { tl.full = false; anTlRender(); } else return; }
+  else if (k === 'b') { tl.loop = !tl.loop; anTlMarks(); }
   else if (k === 'i' && tl.mode === 'video') anTlMark('in');
   else if (k === 'o' && tl.mode === 'video') anTlMark('out');
   else if (k === 'enter' && !onButton && tl.mode === 'video') anTlCreate();

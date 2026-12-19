@@ -88,7 +88,7 @@ async function loadVideos(playersQuery = null) {
     const [pRes, vRes, sRes, wRes] = await Promise.all([
       playersQuery || { data: playersCache },
       sb.from('player_videos').select('id, player_id, titre, storage_path, created_at, thumb').order('created_at', { ascending: false }),
-      sb.from('video_sequences').select(SEQ_LIST_COLS).order('start_sec'),
+      sb.from('video_sequences').select(SEQ_LIST_COLS).eq('clip_analyse', false).order('start_sec'),   // capsules (lmfc_v96.sql)
       sb.rpc('video_watch_summary'),
     ]);
     if (wRes.error && wRes.error.code !== 'PGRST202') console.warn('Vidéos regardées indisponibles', wRes.error.message);

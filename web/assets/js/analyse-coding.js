@@ -6,9 +6,11 @@
        champs, points, minute du match, tags. Le panneau est rechargé depuis
        ce qui est enregistré à chaque changement de séquence, rien d'une autre
        ne reste ; chaque modification s'enregistre seule (analyse-autosave.js) ;
-     - plusieurs séquences (« Ajouter des descripteurs ») : seuls les
-       descripteurs renseignés sont écrits, sur « Appliquer » ; l'action d'un
-       clip déjà codé ne se change pas ici.
+     - plusieurs séquences (« Ajouter des descripteurs ») : le contexte seul,
+       ce qui dure (mi-temps, ligne, nombre d'attaquants, lieu du match ;
+       AN_BULK_KEYS), jamais l'action ni ses champs ; seuls les champs
+       renseignés sont écrits, sur « Appliquer » ;
+     - centre : « CPA · corner » et un côté posent le point au poteau de corner.
    Vocabulaire du club : descripteur = action et ses champs ; tag = observation libre.
    Un champ non choisi reste inconnu ; recliquer une valeur choisie l'efface.
    Changer d'action retire ce que la nouvelle ne porte pas (rien n'est
@@ -19,6 +21,9 @@ const AN_NUM = ['periode', 'ligne', 'nb_attaquants', 'touches', 'tiers_depart', 
 /* Lignes de la fenêtre : l'action, ses champs (menus de l'espace + champs sans menu), puis le contexte. */
 const AN_CODE_ACTION = anF('action', 'Action', Object.entries(AN_ACTIONS).map(([a, A]) => [a, A.one]));
 const AN_CODE_COMMON = AN_GENERAL.filter(d => ['periode', 'ligne', 'nb_attaquants', 'pression'].includes(d.key));
+const anCommonRows = (action) => AN_CODE_COMMON.filter(d => !(d.key === 'pression' && AN_ACTIONS[action]?.noPress));
+/* Groupe : le contexte, puis le lieu du match (porté par la vidéo, anSaveVideo). */
+const AN_BULK_ROWS = [...AN_GENERAL.filter(d => AN_BULK_KEYS.includes(d.key)), AN_GENERAL.find(d => d.key === 'lieu')];
 const anActionRows = (action) => { const A = AN_ACTIONS[action]; return A ? [...A.filters, ...(A.more || [])] : []; };
 
 function anEnsureModal() {
@@ -120,13 +125,11 @@ function anRenderDraft() {
 
 function anDraftHtml() {
   const d = AN.draft;
-  if (AN.bulk) {   // plusieurs clips : ce que leur mélange d'actions permet, rien d'autre
-    const scope = anBulkScope(AN.clips.filter(c => AN.bulk.includes(c.id)));
-    const rows = [...(scope.setAction ? [AN_CODE_ACTION] : []), ...anActionRows(scope.setAction ? d.action : scope.action), ...AN_CODE_COMMON];
-    return `${scope.setAction || scope.action ? '' : '<p class="an-hint">Actions différentes : champs communs seulement.</p>'}
-      ${rows.map(anDraftRow).join('')}`;
+  if (AN.bulk) {   // plusieurs clips : le contexte seul (ce qui dure d'une séquence à l'autre)
+    return `<p class="an-hint">Contexte commun aux séquences choisies. L’action et ses champs se codent séquence par séquence.</p>
+      ${AN_BULK_ROWS.map(anDraftRow).join('')}`;
   }
-  const A = AN_ACTIONS[d.action], rows = [AN_CODE_ACTION, ...anActionRows(d.action), ...AN_CODE_COMMON].map(anDraftRow);
+  const A = AN_ACTIONS[d.action], rows = [AN_CODE_ACTION, ...anActionRows(d.action), ...anCommonRows(d.action)].map(anDraftRow);
   const xy = (k, label) => anNumInput(k, label, 'min="0" max="100" step="0.1"');
   const tags = d.tags.map(t => `<button type="button" class="an-chip is-on" data-and="tag-del" data-value="${esc(t)}"${anDescStyle(t)}
     aria-label="Retirer le tag ${esc(t)}">${esc(t)}<span class="arr arr-x" aria-hidden="true"></span></button>`).join('');
@@ -144,7 +147,14 @@ function anDraftHtml() {
 function anDraftSet(key, value) {
   const d = AN.draft, same = d[key] != null && String(d[key]) === value;
   const v = same ? null : AN_NUM.includes(key) ? Number(value) : key === 'pression' ? value === 'true' : value;
-  if (key !== 'action' || AN.bulk) { d[key] = v; return; }
+  if (key !== 'action' || AN.bulk) {
+    d[key] = v;
+    // Corner : le point au poteau du côté choisi (un coup franc se place à la main).
+    if (!AN.bulk && d.action === 'centre' && ['origine', 'couloir'].includes(key) && d.origine === 'corner' && anCornerPoint(d.couloir)) {
+      Object.assign(d, anCornerPoint(d.couloir));
+    }
+    return;
+  }
   // Nouvelle action : ce qu'elle ne porte pas part, rien n'est converti (anMoveCode) ; ⌘Z le rend.
   const before = anCodePayload(d), { code, lost } = anMoveCode(d, v);
   Object.assign(d, code);
@@ -168,10 +178,18 @@ function anDraftAddTag(tag = document.getElementById('anTagInput')?.value) {
   document.getElementById('anTagInput').focus();
 }
 
-/* « Appliquer » (plusieurs séquences) : seuls les champs renseignés ; points et tags ne se règlent pas ici. */
+/* « Appliquer » (plusieurs séquences) : seuls les champs du contexte renseignés. Le lieu va
+   aux vidéos des séquences (une par joueur dans un match), le reste au codage, en un envoi. */
 async function anDraftSave() {
-  const set = Object.fromEntries(Object.entries(AN.draft).filter(([k, v]) => v != null && !['x1', 'y1', 'x2', 'y2', 'tags'].includes(k)));
-  if (!Object.keys(set).length) return toast('Aucun descripteur choisi.', 'error');
+  const set = Object.fromEntries(AN_BULK_KEYS.filter(k => AN.draft[k] != null).map(k => [k, AN.draft[k]]));
+  const lieu = AN.draft.lieu ?? null;
+  if (!Object.keys(set).length && !lieu) return toast('Aucun descripteur choisi.', 'error');
+  if (lieu) {
+    const vids = [...new Set(AN.clips.filter(c => AN.bulk.includes(c.id)).map(c => c.own_video ?? c.video_id))];
+    try { await Promise.all(vids.map(id => anSaveVideo(id, { lieu }))); }
+    catch (err) { toast(err.message, 'error'); return; }
+    if (!Object.keys(set).length) { toast(`Lieu du match : ${anPlural(vids.length, 'vidéo modifiée', 'vidéos modifiées')}.`); await anReload(); return anCodeClose(); }
+  }
   if (await anTlBulk(AN.bulk, { set }, 'descripteurs ajoutés')) anCodeClose();
 }
 
